@@ -16,6 +16,7 @@ int main(){
     }
     ck(Number::from(power(127)).width()==0);
     ck(Number::from(Q(1,3)).width()==0);
+    auto moved=Number::from(Q(1,3));auto dest=std::move(moved);ck(dest.rational()==Q(1,3)&&moved.rational()==0);
     ck(calculate(Op::mul,Number::from(Q(1,3)),Number::from(3)).width()==8);
     std::mt19937_64 g(680068);std::size_t checks=0;
     for(unsigned k=0;k<20000;++k){

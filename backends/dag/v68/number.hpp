@@ -58,7 +58,7 @@ public:
         std::visit([this](const auto& x){using T=std::decay_t<decltype(x)>;
             if constexpr(std::is_same_v<T,Big>)data_=std::make_unique<Q>(*x);else data_=x;},other.data_);
     }
-    Number(Number&&)=default;
+    Number(Number&& other) noexcept:data_(std::move(other.data_)){other.data_.template emplace<std::int8_t>(0);}
     Number& operator=(Number x) noexcept{swap(x);return *this;}
     void swap(Number& other)noexcept{data_.swap(other.data_);}
     unsigned width()const noexcept{constexpr unsigned widths[]={8,16,32,64,128,0};return widths[data_.index()];}
