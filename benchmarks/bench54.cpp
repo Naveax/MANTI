@@ -27,6 +27,6 @@ int main(){
   std::array<std::vector<double>,5> times;
   for(unsigned rep=0;rep<7;++rep){std::array<unsigned,5> order{0,1,2,3,4};std::shuffle(order.begin(),order.end(),g);for(auto m:order)times[m].push_back(run(m));}
   std::cout<<span<<','<<moved<<','<<threads;for(auto& v:times){std::sort(v.begin(),v.end());std::cout<<','<<v[3];}
-  auto mirror=base;mirror.use_soa=true;manti::NativeContact mem(1,32,manti::Rational(1),mirror);mem.reset(initial);std::cout<<','<<static_cast<std::int64_t>(mem.inline_bytes())-static_cast<std::int64_t>(oracle.inline_bytes())<<','<<manti::detail::contact_avx2_available()<<','<<manti::detail::contact_avx512_available()<<'\n';
+  oracle.reset(initial);auto mirror=base;mirror.use_soa=true;manti::NativeContact mem(1,32,manti::Rational(1),mirror);mem.reset(initial);std::cout<<','<<static_cast<std::int64_t>(mem.inline_bytes())-static_cast<std::int64_t>(oracle.inline_bytes())<<','<<manti::detail::contact_avx2_available()<<','<<manti::detail::contact_avx512_available()<<'\n';
  }
 }
