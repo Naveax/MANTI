@@ -22,10 +22,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
       - run: cmake -S backends/runtime/v75 -B build-v75 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v75 --parallel 2
-      - run: ctest --test-dir build-v75 -V
+      - shell: bash
+        run: ctest --test-dir build-v75 -V | tee v75-test.log
       - if: matrix.sanitize == 'OFF'
         shell: bash
-        run: ./build-v75/runtime75_test | tee v75-raw.csv
+        run: grep -E '^[0-9]+: (sample|decision),' v75-test.log | sed -E 's/^[0-9]+: //' > v75-raw.csv
       - if: matrix.sanitize == 'OFF'
         uses: actions/upload-artifact@v4
         with:

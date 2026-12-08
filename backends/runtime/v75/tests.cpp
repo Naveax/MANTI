@@ -6,7 +6,7 @@ void ck(bool v){if(!v)throw std::runtime_error("V75 parity");}
 void verify(const Decision& d,std::size_t count,const Policy& p){
     ck(d.training.size()==count);for(auto& e:d.training)ck(e.raw.size()==p.repeats);
     ck(d.selected==(d.accepted?d.winner:d.training.front().id));
-    ck(d.accepted==(d.holdout.size()==2&&dag74::accept(d.holdout[0].timing,d.holdout[1].timing,d.calibration_ms,p)));
+    ck(d.accepted==(d.holdout.size()==2&&manti::dag74::accept(d.holdout[0].timing,d.holdout[1].timing,d.calibration_ms,p)));
 }
 int main(int argc,char**){
     bool gpu=argc>1;if(gpu&&!manti::dag73::gpu_available()){std::cout<<"SKIP: CUDA device unavailable\n";return 77;}
