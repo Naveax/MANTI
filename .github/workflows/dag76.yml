@@ -1,0 +1,32 @@
+name: MANTI V76 advanced algebra
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v76/**', 'backends/dag/v66/**', '.github/workflows/dag76.yml']
+  pull_request:
+    paths: ['backends/dag/v76/**', 'backends/dag/v66/**', '.github/workflows/dag76.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag76-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v76 -B build-v76 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v76 --parallel 2
+      - run: ctest --test-dir build-v76 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v76/bench76 | tee v76-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v76-raw
+          path: v76-raw.csv
