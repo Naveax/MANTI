@@ -1,0 +1,25 @@
+# UACG V40 — arbitrary-width packed addition and biased subtraction
+
+## Scope
+V39 archive checked against all 24 SHA-256 entries and included unchanged. V40 extends its packed representation with dynamically sized lanes crossing 64-bit words. `packed40.hpp` uses one GMP `mpn_add_n` call per resident batch. Subtraction encodes a minuend as `2^b+x`, where both original unsigned operands are below `2^b`, and stores `2^b+x-y`; the result is signed when decoded by `value()`. This guarantees no borrow across lanes. Guarded values and biased subtraction results cannot be fed blindly into addition; the latter cannot be used as another guarded input without rebasing. Bounds are conservative. The packed array has no fixed 512-bit lane cap, but allocations and platform/GMP limits apply. Zero-width constant storage is not implemented in this class. No native runtime DAG integration or general signed multiplication/division added in V40.
+
+## Reproduce
+Linux, x86-64-v3, GMP C++ development library (64-bit limbs), Python 3. No CUDA.
+```
+g++ -O3 -march=x86-64-v3 -std=c++17 test.cpp -lgmpxx -lgmp -o test
+./test
+g++ -O1 -g -march=x86-64-v3 -std=c++17 -fsanitize=address,undefined -fno-omit-frame-pointer test.cpp -lgmpxx -lgmp -o test_san
+./test_san
+g++ -O3 -march=x86-64-v3 -std=c++17 bench.cpp -lgmpxx -lgmp -o bench
+./bench 4011 full > train.csv
+python -c 'import policy; policy.select_training()'
+for s in 4021 4022 4023 4024; do ./bench $s hold > hold$s.csv; done
+python policy.py
+```
+`initial_bench.cpp` and `initial_train.csv` preserve an exploratory run with different data across widths and padded baseline inputs. These are superseded by the corrected benchmark; excluded from acceptance and count totals. In final benchmark all candidate widths use identical operands for a given seed, bit width and size. Reference kernels are compile-time specialized native C++, per-value GMP mpn, and explicit AVX2 independent carry/borrow on SoA; native input/output stride is minimal whole-limb width. Subtraction references use the same encoded biased result (with implicit high guard when it falls beyond the input limb count). No reference is charged conversion between its prepared native layout and packed layout. Output is preallocated; comparisons outside timed region. Final full-conversion measurement includes packed allocation, pack/guard, operation and unpack to the reference's encoded whole-limb layout, not GMP object creation nor decoding to conventional signed representation. Different cache/layout properties remain. Single-threaded CPU benchmark, AMD EPYC 9V74 virtual CPU, four-core quota. No CPU affinity or clock stabilization.
+
+## Results
+- All input widths 256–511 and every safe lane width b+1 through 512, for both operations: 65,792 final training candidates (32,896 per operation). 257 values; 5 timed reps after 2 warmup per method, randomized order. Pick minimum payload-compatible width within 3% of fastest training packed median. 512 frozen widths (one per input width/operation) reused for two data sizes (257 and 4099). Four sequential fresh seeds, 11 timed reps after 2 warmups per method, 5 full conversion timing reps. 1,024 profiles; 886 qualify in first three seeds; 884 also pass fourth holdout. Acceptance requires at least 1.05x vs fastest of three baselines in all four seeds and payload no greater than native. 443 add and 441 subtraction profiles; 172 accepted profiles have lane width larger than minimum. This is a local search over tested finite widths and sizes, not a global optimum. Fourth holdout filters qualified profiles and is not an untouched post-acceptance dataset.
+- Largest conservative accepted subtraction gain 1.933901x, 257-bit inputs, 258-bit lane, n=4099. Four gains 1.9601, 1.9339, 1.9365, 1.9400. Payload 396600 vs 491880 bytes, two inputs + output. Largest accepted add gain 1.612245x, 330-bit input, 331-bit lane, n=257. No full conversion profile qualifies. Metadata, process memory, energy and initialization overhead excluded from resident benchmarks.
+- 981,941,248 logical value comparisons in corrected training and four holdouts (byte-array checks counted as equivalent lane comparisons; repeats are not independent cases). Regression 178,224 independent-reference value/roundtrip comparisons, 2,596 cases, 3,108 expected rejections; all widths 1–513 plus seven selected widths through 1,048,577, including empty/short tails, aliasing, guard limits and overflow. Regression reference uses GMP mpz, not independent library; benchmark native arithmetic is independent of GMP. Total counted 982,119,472, zero mismatch. ASan+UBSan successful repeated regression, excluded from count. No TSan, RSS or physical GPU test.
+- `policy.py` offline dispatch guidance, 5,634 decision checks; unknown profiles use generic whole-limb path guidance, not an actual integrated execution backend. Exact measured width and ready guard are required. Budget refers only to three array payloads; `budget_review` if fallback payload exceeds requested allowance. Zero/empty returns a constant guidance label, not a packed zero implementation. No hard allocator budget, no runtime calibration.

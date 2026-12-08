@@ -1,0 +1,8 @@
+#define main oldmain
+#include "graph_test.cpp"
+#undef main
+#include "live36.hpp"
+int main(){std::mt19937_64 r(36001);S fields=0,checks=0,frames=0,wide=0,reject=0;for(unsigned w=0;w<=64;++w)for(S n:{1,7,63,64,65,257}){u36::Field f;f.resize_width(n,w);std::vector<uint64_t> v(n);for(S j=0;j<n*3;++j){S i=r()%n;v[i]=r()&u36::mask(w);f.put(i,v[i]);for(S k=0;k<n;++k){assert(f.get(k)==v[k]);++fields;}}}
+for(int p=0;p<4;++p)for(int sh=0;sh<3;++sh)for(S bs:{8,31,64,127}){Graph g(graph(515,32,sh));u36::LevelEngine a(g,bs,1+sh*3);u34::Engine<Q>b(g);std::vector<Q>in(32);for(auto&x:in)x=gen(r,p);in[0]=Q(3,7);a.full(convert(in));for(int j=0;j<20;++j){std::vector<std::pair<S,Rat>>e;for(S k=1;k<32;++k)if(r()%5==0){in[k]=gen(r,p);e.emplace_back(k,Rat::from(in[k]));}a.update(e,1+j%4,16);if(j%7==0)a.compact();b.full(in);for(S i=0;i<g.nodes.size();++i){assert(a.value(i).exact()==b.value(i));++checks;}++frames;}}
+{Graph g({{'I'},{'I'},{'*',0,1},{'-',2,2},{'/',0,1}});u36::LevelEngine a(g,2,1);a.full({Rat::from(Q(1)),Rat::from(Q(1))});for(unsigned w=1;w<=256;++w){Z z=1;z<<=w-1;Q q(z,3);q.canonicalize();a.update({{0,Rat::from(q)}});assert(a.value(2).exact()==q);assert(a.value(3).exact()==0);assert(a.value(4).exact()==q);wide+=3;a.update({{0,Rat::from(Q(1))}});a.compact();assert(a.dense_blocks()==0);++wide;}try{a.update({{1,Rat()}});assert(false);}catch(std::domain_error&){++reject;}assert(!a.ready());a.full({Rat::from(Q(2)),Rat::from(Q(1))});assert(a.value(4).exact()==2);try{a.update({{2,Rat()}});assert(false);}catch(std::invalid_argument&){++reject;}assert(a.ready());}
+std::cout<<"{\"field_checks\":"<<fields<<",\"dag_checks\":"<<checks<<",\"frames\":"<<frames<<",\"wide_checks\":"<<wide<<",\"rejections\":"<<reject<<",\"mismatch\":0}\n";}

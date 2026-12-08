@@ -12,3 +12,5 @@ __pycache__/
 *.zip
 .env
 .env.*
+
+!research/v*/evidence.zip

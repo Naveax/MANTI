@@ -1,0 +1,5 @@
+#include "batch48.hpp"
+#include <iostream>
+using namespace u48;
+int main(){size_t checks=0;for(unsigned factor=1;factor<=8;++factor){V p(3*16);for(size_t i=0;i<16;++i)p[3*i]=Q(long(i),32);for(auto& x:p)x.canonicalize();Contact b(Q(2),Q(3,5),factor);u47::Contact a(Q(2),Q(3,5),factor);b.reset(p);a.reset(p);std::vector<Edit> e;for(size_t i=0;i<16;i++){Point q={p[3*i]+Q(1,8),0,0};e.push_back({i,q});p[3*i]=q[0];}std::reverse(e.begin(),e.end());auto sb=b.update(e);auto sa=a.update(e);if(sb.candidates!=240||sa.candidates!=480||b.force()!=a.force()||b.force()!=run(p,Q(2),Q(3,5),Mode::Brute).force)throw std::runtime_error("pair dedup");checks+=48;auto no=b.update(e);if(no.moved||no.candidates)throw std::runtime_error("noop");auto old=b.force();Q bad;mpz_set_ui(mpq_denref(bad.get_mpq_t()),0);try{b.update({{0,{0,0,0}},{1,{bad,0,0}}});throw std::runtime_error("accepted bad denominator");}catch(const std::domain_error&){}if(b.force()!=old||b.positions()!=p)throw std::runtime_error("state changed");checks+=96;}
+std::cout<<"edge comparisons="<<checks<<" factor cases=8 exact half candidate count=8 invalid denominator rejections=8\n";}

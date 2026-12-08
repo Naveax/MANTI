@@ -1,0 +1,6 @@
+#include "contacts46.hpp"
+#include <iostream>
+#include <random>
+#include <chrono>
+using namespace contact46;
+int main(int argc,char**argv){unsigned seed=argc>1?std::stoul(argv[1]):4602;std::mt19937_64 rng(seed);std::cout<<"profile,n,mode,factor,us,candidates,contacts,comparisons\n";for(int p=0;p<4;p++)for(S n:{256,1024}){V x(3*n);for(S i=0;i<n;i++)for(S a=0;a<3;a++){long lim=p==0?320:p==1?40:p==2?(a==0?1600:10):160;long v=long(rng()%(2*lim+1))-lim;if(p==3)v+=long(i%4)*800;x[3*i+a]=Q(v,8);x[3*i+a].canonicalize();}Q r(2),k(3,5);auto ref=run(x,r,k,Mode::Brute,1,true);for(Mode m:{Mode::Brute,Mode::SweepX,Mode::SweepY,Mode::SweepZ,Mode::Grid})for(unsigned f=1;f<=(m==Mode::Grid?8:1);f++){std::vector<double>times;Result res;uint64_t checks=0;for(int rep=0;rep<3;rep++){auto start=std::chrono::steady_clock::now();res=run(x,r,k,m,f,true);auto stop=std::chrono::steady_clock::now();if(res.force!=ref.force||res.pairs!=ref.pairs)throw std::runtime_error("bench mismatch");checks+=res.force.size()+res.pairs.size();times.push_back(std::chrono::duration<double,std::micro>(stop-start).count());}std::sort(times.begin(),times.end());std::cout<<p<<','<<n<<','<<int(m)<<','<<f<<','<<times[1]<<','<<res.stats.candidates<<','<<res.stats.contacts<<','<<checks<<std::endl;}}}

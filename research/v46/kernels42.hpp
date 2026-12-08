@@ -1,0 +1,6 @@
+#pragma once
+#include "chain42.hpp"
+#include "lanes37.hpp"
+using namespace u42;
+template<class T,class A> __attribute__((noinline)) void native(const std::vector<T>&x,const std::vector<T>&y,std::vector<T>&o,unsigned d,bool fused){size_t n=x.size();if(fused){for(size_t i=0;i<n;i++){T z=x[i];for(unsigned j=0;j<d;j++)z=T((A(z)*3+y[i])>>2);o[i]=z;}}else{for(size_t i=0;i<n;i++)o[i]=T((A(x[i])*3+y[i])>>2);for(unsigned j=1;j<d;j++)for(size_t i=0;i<n;i++)o[i]=T((A(o[i])*3+y[i])>>2);}}
+__attribute__((noinline)) void packed(const Layout&l,const std::vector<W>&x,const std::vector<W>&y,std::vector<W>&o,unsigned d,int mode){size_t n=l.words;if(mode==0){for(unsigned j=0;j<d;j++){lanes37::affine_avx2(o.data(),j?o.data():x.data(),y.data(),n,3);for(size_t i=0;i<n;i++)o[i]=(o[i]>>2)&l.keep;}return;}if(mode==1){for(size_t i=0;i<n;i++){W z=x[i];for(unsigned j=0;j<d;j++)z=step(z,y[i],l.keep);o[i]=z;}return;}size_t i=0;auto m=_mm256_set1_epi64x(l.keep);for(;i+4<=n;i+=4){auto z=_mm256_loadu_si256((const __m256i*)(x.data()+i)),v=_mm256_loadu_si256((const __m256i*)(y.data()+i));for(unsigned j=0;j<d;j++){z=_mm256_add_epi64(_mm256_add_epi64(z,_mm256_slli_epi64(z,1)),v);z=_mm256_and_si256(_mm256_srli_epi64(z,2),m);}_mm256_storeu_si256((__m256i*)(o.data()+i),z);}for(;i<n;i++){W z=x[i];for(unsigned j=0;j<d;j++)z=step(z,y[i],l.keep);o[i]=z;}}

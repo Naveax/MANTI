@@ -24,11 +24,15 @@ ctest --test-dir build --output-on-failure
 - `include/manti/`: current native and rational contact APIs.
 - `tests/`: regression, boundary/fallback and independent Python Fraction oracle.
 - `benchmarks/`: reproducible CPU research benchmark and profile selector.
-- `research/`: historical versioned source and results (migration pending until imported).
-- `backends/cuda/experimental/`: unvalidated historical CUDA research (migration pending until imported).
+- `research/`: historical source and per-version evidence archives.
+- `backends/cuda/experimental/`: unvalidated historical CUDA research.
 - `docs/`: research notes, inventory and roadmap.
 
 The original sources retain legacy namespaces. The first migration does not claim full DAG/geometry/physics unification. See `ROADMAP.md`.
+
+## Historical migration
+
+44 recovered versions and 1,051 legacy files are preserved. V1–V5 and V13 are unavailable. See [migration record](docs/MIGRATION.md) and [research index](research/README.md). Restore a historical workspace with `python3 tools/restore_evidence.py --version 50`.
 
 ## License
 

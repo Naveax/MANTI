@@ -1,0 +1,19 @@
+#include "plan32.hpp"
+#include <iostream>
+#include <chrono>
+#include <random>
+#include <map>
+#include <numeric>
+int main(){try{S n,ni,reps;std::cin>>n>>ni>>reps;if(!std::cin||!n||!reps)throw std::runtime_error("header");std::vector<Node>ns(n);for(auto&x:ns)std::cin>>x.op>>x.a>>x.b;Graph g(ns);std::vector<Z>in(ni);for(auto&x:in){std::string s;std::cin>>s;if(x.set_str(s,16)!=0)throw std::runtime_error("number");}g.validate(in);S nt;std::cin>>nt;std::vector<int>ts(nt);for(auto&t:ts)std::cin>>t;if(!std::cin)throw std::runtime_error("read");
+ // Independent uniform GMP engine with no mixed dispatch.
+ std::vector<Z>ref(n);auto baseline=[&]{S j=0;for(S i=0;i<n;i++){auto x=ns[i];if(x.op=='I')ref[i]=in[j++];else calcZ(ref[i],x.op,ref[x.a],ref[x.op=='S'?x.a:x.b],x.b);}};baseline();
+ std::vector<Engine>eng;eng.reserve(nt);for(int t:ts){eng.emplace_back(g,t);eng.back().run(in);for(S i=0;i<n;i++)if(eng.back().value(i)!=ref[i])throw std::runtime_error("mismatch");}
+ // Compare every value to Python outside this process; timing interleaved, median per run.
+ std::cout<<"VALUES";for(auto&x:ref)std::cout<<' '<<x.get_str(16);std::cout<<'\n';
+ S maxb=*std::max_element(g.bounds.begin(),g.bounds.end());std::vector<uint64_t>d64(n);std::vector<U>d128(n);std::vector<uint64_t>in64;std::vector<U>in128;if(maxb<=128){for(auto&x:in){in128.push_back(narrow(x));if(maxb<=64)in64.push_back(uint64_t(in128.back()));}}
+ auto dense=[&](auto&v,const auto&iv){using T=typename std::decay_t<decltype(v)>::value_type;S j=0;for(S i=0;i<n;i++){auto x=ns[i];v[i]=x.op=='I'?iv[j++]:calc<T>(x.op,v[x.a],x.op=='S'?0:v[x.b],x.b);}};
+ if(maxb<=128){dense(d128,in128);for(S i=0;i<n;i++)if(d128[i]!=narrow(ref[i]))throw std::runtime_error("dense128 mismatch");}if(maxb<=64){dense(d64,in64);for(S i=0;i<n;i++)if(d64[i]!=uint64_t(narrow(ref[i])))throw std::runtime_error("dense64 mismatch");}
+ Plan32 plan(g);std::vector<Z>pz(plan.slots);std::vector<uint64_t>p64(plan.slots);std::vector<U>p128(plan.slots);plan.executeZ(pz,in);for(S i=0;i<n;i++)if(pz[plan.map[i]]!=ref[i])throw std::runtime_error("plan GMP mismatch");if(maxb<=128){plan.execute(p128,in128);for(S i=0;i<n;i++)if(p128[plan.map[i]]!=narrow(ref[i]))throw std::runtime_error("plan128 mismatch");}if(maxb<=64){plan.execute(p64,in64);for(S i=0;i<n;i++)if(p64[plan.map[i]]!=uint64_t(narrow(ref[i])))throw std::runtime_error("plan64 mismatch");}
+ std::vector<int>ids=ts;ids.push_back(-2);ids.push_back(-7);if(maxb<=128){ids.push_back(-4);ids.push_back(-6);}if(maxb<=64){ids.push_back(-3);ids.push_back(-5);}S nc=ids.size();std::vector<std::vector<double>>times(nc);std::vector<S>order(nc);std::iota(order.begin(),order.end(),0);std::mt19937 rng(32);volatile unsigned long sink=0;
+ for(S r=0;r<reps;r++){std::shuffle(order.begin(),order.end(),rng);for(S k:order){int id=ids[k];auto a=std::chrono::steady_clock::now();if(k<nt)eng[k].run_prevalidated(in);else switch(id){case -2:baseline();break;case -3:dense(d64,in64);break;case -4:dense(d128,in128);break;case -5:plan.execute(p64,in64);break;case -6:plan.execute(p128,in128);break;case -7:plan.executeZ(pz,in);break;}auto b=std::chrono::steady_clock::now();times[k].push_back(std::chrono::duration<double,std::nano>(b-a).count());if(k<nt)sink+=eng[k].value(n-1).get_ui();else switch(id){case -2:sink+=ref.back().get_ui();break;case -3:sink+=d64.back();break;case -4:sink+=static_cast<unsigned long>(d128.back());break;case -5:sink+=p64[plan.map.back()];break;case -6:sink+=static_cast<unsigned long>(p128[plan.map.back()]);break;case -7:sink+=pz[plan.map.back()].get_ui();break;}}}
+ for(S k=0;k<nc;k++){auto v=times[k];std::sort(v.begin(),v.end());int id=ids[k];S payload=k<nt?eng[k].payload():id==-2?n*sizeof(Z):id==-3?n*8:id==-4?n*16:id==-5?plan.slots*8:id==-6?plan.slots*16:plan.slots*sizeof(Z);std::cout<<id<<' '<<v[v.size()/2]<<' '<<payload;for(auto t:times[k])std::cout<<' '<<t;std::cout<<'\n';}return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

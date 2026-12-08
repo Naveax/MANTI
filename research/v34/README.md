@@ -1,0 +1,20 @@
+# UACG V34 — exact rational DAG, compact storage and parallel execution
+V33 archive verified 27/27 SHA-256 entries. V34 is a new CPU prototype, not a complete fusion of the previous backends. Supports canonical signed general rational +,-,*,/ (division by zero rejected). Rat is 16 bytes on LP64 x86-64: signed symmetric 63-bit numerator, positive <=63-bit denominator, denominator 0 tags an owned GMP rational. Intermediate signed/unsigned 128-bit arithmetic is bounded; canonical reduction precedes fallback, and wide values can demote. GMP numerator/denominator have no fixed algorithmic bit ceiling; physical resources limit them. Wide storage costs more than GMP alone; no arbitrary per-bit physical packing, SIMD or GPU implementation. Raw Q engine assumes canonical trusted inputs; Adaptive validates denominator and canonicalizes before dispatch. Graph internals are trusted, no concurrent external access. Failed arithmetic invalidates state until a full snapshot, not transactional rollback. No hostile input/resource limit policy. OpenMP level scheduling only for full execution; incremental execution single-threaded event heap, propagates actual changes only. No online calibration, backend fixed per lifetime; measured_mode must only be used for matching hardware and workload, default serial GMP. Profile generation uses 12 profiles, 3 graph shapes (shallow, multi-parent, bounded chain segments), 4 input distributions (integer, dyadic, general small rationals, wide numerator), 8195 nodes, 256 inputs, nonzero fixed divisors 1/2/3/7 respectively (dyadic divisor 2, general and wide divisor 3/7). Test seeds vary values and edit sets, not topology. No real physics or GPU tests.
+
+## Benchmark
+480 candidate rows in training: 384 full configurations and 96 update configurations, including both hybrid and in-place preallocated mpq reference; 1–4 threads, parallel cutoffs 1,16,64,256,1024. Two holdouts use same candidates, distinct data. Shuffled candidate order, medians of 5/7/7 repetitions. Update rows compare same event scheduling, preconverted explicit deltas, serial both. Full benchmark includes assigning prepared inputs, excludes conversion/graph creation/output export. Full reference is fastest measured GMP on each seed, including parallel. Require >=1.05 speedup all 3 runs; hybrid selected only if full and all 4 update counts pass for a profile. 9/12 full, 32/48 incremental, 8/12 overall hybrid. No guarantee of speed outside measured profiles; policy integration tests correctness only. 18,094,560 benchmark value comparisons count repeated outputs (one check per full candidate and one per paired update repetition), not independent cases. `initial_*` preliminary measurements used allocating GMP baseline and unit divisor, `unitdiv_*` stronger baseline but all fixed divisors 1; neither used in final selection. `initial.hpp` retained to reproduce preliminary experiment with corresponding unit divisor source changes. Timing environment Intel Xeon Platinum 8573C, four CPU quota, virtualized. No RSS/energy measurement. 16 vs 32 bytes per inline value is sizeof-based, excludes graph and heap/limbs; wide values cost extra heap. The reported comparison total excludes preliminary and duplicate sanitizer runs. ASan/UBSan passed final graph regression; not a proof of all possible input safety or race freedom.
+
+## Reproduce
+```
+g++ -O3 -std=c++17 -fopenmp -march=x86-64-v3 runner.cpp -lgmpxx -lgmp -o runner
+python test.py
+g++ -O3 -std=c++17 -fopenmp -march=x86-64-v3 bench.cpp -lgmpxx -lgmp -o bench
+OMP_DYNAMIC=FALSE ./bench 34010 5 > train.csv
+OMP_DYNAMIC=FALSE ./bench 34011 7 > holdout1.csv
+OMP_DYNAMIC=FALSE ./bench 34012 7 > holdout2.csv
+python policy.py
+g++ -O1 -g -std=c++17 -fopenmp -fsanitize=address,undefined -fno-sanitize-recover=all graph_test.cpp -lgmpxx -lgmp -o graph_asan
+ASAN_OPTIONS=detect_leaks=1 ./graph_asan
+g++ -O2 -g -std=c++17 -fopenmp -fsanitize=undefined -fno-sanitize-recover=all integration.cpp -lgmpxx -lgmp -o integration
+./integration
+```

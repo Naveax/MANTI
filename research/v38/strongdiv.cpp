@@ -1,0 +1,12 @@
+#include "lanes38.hpp"
+#include <chrono>
+#include <random>
+#include <cassert>
+#include <iostream>
+#include <cstring>
+using namespace u38;using C=std::chrono::steady_clock;volatile W sink=0;
+__attribute__((noinline)) void lut(uint8_t*o,const uint8_t*a,const uint8_t*b,const uint8_t*t,unsigned bits,size_t n){for(size_t i=0;i<n;++i)o[i]=t[(unsigned(a[i])<<bits)|b[i]];}
+__attribute__((noinline)) void direct(uint8_t*o,const uint8_t*a,const uint8_t*b,size_t n){for(size_t i=0;i<n;++i)o[i]=a[i]/b[i];}
+__attribute__((noinline)) void copy(uint8_t*o,const uint8_t*a,size_t n){std::memcpy(o,a,n);}
+__attribute__((noinline)) void rawout(I*o,const W*a,const W*b,size_t n){for(size_t i=0;i<n;++i)o[i]=a[i]/b[i];}
+int main(){std::cout<<"seed,bits,n,width,packed_ns,lut_ns,native_ns,copy_ns,raw_ns,full_ns,lut_bytes,lut_build_ns,checks\n";for(int seed:{3811,3812,3813}){std::mt19937_64 r(seed);for(unsigned b=1;b<=8;++b)for(size_t n:{4099,65539}){std::vector<W>x(n),y(n);std::vector<uint8_t>a(n),d(n),out(n);std::vector<I>wide(n);for(size_t i=0;i<n;++i){x[i]=a[i]=r()&mask(b);y[i]=d[i]=1+r()%mask(b);}x[0]=a[0]=mask(b);y[0]=d[0]=1;auto start=C::now();std::vector<uint8_t>table(size_t(1)<<(2*b));for(unsigned i=0;i<=mask(b);++i)for(unsigned j=1;j<=mask(b);++j)table[(i<<b)|j]=i/j;auto end=C::now();auto build=std::chrono::duration<double,std::nano>(end-start).count();unsigned w=b+1;auto p=Packed::unsigned_pack(x,w),q=Packed::unsigned_pack(y,w),o=Packed::empty_like(p);std::vector<double>ts[6];size_t checks=0;for(int rep=0;rep<21;++rep){int order[]={0,1,2,3,4,5};std::shuffle(order,order+6,r);for(int k:order){if(k==3&&b!=1)continue;auto t=C::now();if(k==0)Packed::div(o,p,q);if(k==1)lut(out.data(),a.data(),d.data(),table.data(),b,n);if(k==2)direct(out.data(),a.data(),d.data(),n);if(k==3)copy(out.data(),a.data(),n);if(k==4)rawout(wide.data(),x.data(),y.data(),n);if(k==5){auto aa=Packed::unsigned_pack(x,w),bb=Packed::unsigned_pack(y,w),oo=Packed::empty_like(aa);Packed::div(oo,aa,bb);for(size_t i=0;i<n;++i)wide[i]=oo.get(i);}auto e=C::now();if(rep>3)ts[k].push_back(std::chrono::duration<double,std::nano>(e-t).count());for(size_t i=0;i<n;++i){I z=k==0?o.get(i):k>=4?wide[i]:out[i];assert(z==I(x[i]/y[i]));++checks;}sink^=k==0?o.checksum():k>=4?W(wide[rep]):out[rep];}}auto med=[](auto&v){if(v.empty())return 0.;std::sort(v.begin(),v.end());return v[v.size()/2];};std::cout<<seed<<','<<b<<','<<n<<','<<w;for(auto&v:ts)std::cout<<','<<med(v);std::cout<<','<<table.size()<<','<<build<<','<<checks<<'\n';}}}

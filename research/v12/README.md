@@ -1,0 +1,15 @@
+# UACG V12 — exact wide integers
+V11 archive preserved, 17 manifest entries verified. CPU prototype, not a full graphics engine. Fixed-width unsigned arithmetic modulo 2^N; UINT128/256/512/1024. No claim that these widths are GPU-native. 32-bit limbs use 64-bit intermediates, CPU 64-bit limbs use GNU unsigned __int128. Little-endian input layout. Divide/modulo by zero use explicit zero sentinel in the low-level experimental kernel, not mathematical division; production callers must reject zero divisors or specify a policy. Shift >= width returns zero. No arbitrary-precision/unbounded results or signed wide arithmetic.
+
+Linux build (requires GCC, Boost headers, Python + NumPy):
+```
+g++ -O3 -march=x86-64-v3 -std=c++17 -shared -fPIC wide.cpp -o libwide.so
+python bench.py
+python bench_div.py
+python bench_compiler.py
+```
+Original benchmark output is also saved as baseline_results.json (before addition of aligned division route; original three routes unchanged). division_v1_results.json is intermediate aligned division prior to power-of-two specialization. Final division_results.json includes that specialization. CPU AMD EPYC 9V74 virtual environment. Timings include FFI and output writes but exclude fixture packing, correctness checks and setup; median of 9 or 7 repetitions, order randomized. Boost reference includes import/export; it is a strong alternative in this exact batch interface, not a pure library arithmetic benchmark. Compiler compares same multi-pass backend with and without DAG simplification, not LLVM-fused optimal baseline. Compiler route table is measured on this host and must be re-tuned for other hardware. Compiler supports add/sub/mul/xor/and/or; shifts/div/mod supported only by low-level backend. Compiler is separate V11-style DAG extension, not plugged into V11 runtime. No GPU energy data.
+
+CUDA candidate `cuda_wide.cu`: 32-bit limbs, per-thread work, 64/128/256 threads per block; host reference comparison and mean CUDA event timing. Not compiled or run here (no nvcc or NVIDIA device); Windows with CUDA toolkit use `nvcc -O3 -std=c++17 -arch=sm_86 cuda_wide.cu -o cuda_wide.exe`, then run. GPU test currently checks against same host header reference, not independent Python on device; add independent edge cases and profiling before acceptance. CPU 32-bit base arithmetic was independently verified, but GPU aligned 32-bit path has not been independently exercised by current CPU suite.
+
+Tests counted: baseline 6,662,328 individual output values, aligned division v1 245,760, final division 245,760, compiler 303,104. Total 7,456,952 output value comparisons; repeated cases and candidates counted separately, not independent test cases. No mismatches observed. CPU results do not prove universal correctness or GPU speedup. Division algorithms are variable time, not suitable as constant-time cryptographic implementations. No GPU acceptance and no change in prior 85/100 preliminary experiment coverage. Next: normalized multi-limb division, specialized GPU warp-cooperative wide math, LLVM/CUDA fused codegen, GPU hardware tests, integration into shared runtime.

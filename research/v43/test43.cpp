@@ -1,0 +1,11 @@
+#include "dag43.hpp"
+#include <random>
+#include <iostream>
+#include <cassert>
+using namespace u43;
+V randomv(size_t n,unsigned b,std::mt19937_64&r,bool sign=false){V v(n);for(auto&x:v){for(unsigned j=0;j<b;j+=64){x<<=std::min(64u,b-j);x+=r()&u42::mask(std::min(64u,b-j));}if(sign&&r()%2)x=-x;}return v;}
+int main(){std::mt19937_64 r(43);size_t cases=0,values=0,packed=0,wide=0,native=0;for(unsigned b:{0u,1u,3u,7u,9u,16u,31u,32u,47u,62u,63u,65u,129u,257u,1025u})for(size_t n:{1u,33u,1027u,4099u})for(bool sign:{false,true}){std::vector<Node> ns(3,{Op::Input});for(unsigned j=0;j<8;j++)ns.push_back({Op::Chain,ns.size()==3?0:ns.size()-1,1});size_t end=ns.size()-1;ns.push_back({Op::Add,end,2});ns.push_back({Op::Sub,end,2});ns.push_back({Op::Mul,end,2});ns.push_back({Op::Div,end,2});ns.push_back({Op::Mul,0,0});std::vector<size_t> out{end,end+1,end+2,end+3,end+4};Graph a(ns,out,3,n,true,true,true),ref(ns,out,3,n,false,false);std::vector<V> in{randomv(n,b,r,sign),randomv(n,b,r,sign),randomv(n,b,r,sign)};for(auto&v:in[2])if(v==0)v=1;for(int k=0;k<4;k++){if(k==1)in[2][0]=3;if(k==2)in[0][0]+=1;auto s=a.run(in);ref.run(in,false);for(size_t j=0;j<out.size();j++){assert(a.output(j)==ref.output(j));values+=n;}if(k==3)assert(s.executed==0);packed+=s.packed;wide+=s.wide_packed;native+=s.native;cases++;}auto old=a.output(0);in[2][0]=0;bool rejected=false;try{a.run(in);}catch(const std::domain_error&){rejected=true;}assert(rejected&&a.output(0)==old);}
+// Fan-out/output barriers must stop fusion; identical input values are not assumed to alias.
+{std::vector<Node> ns{{Op::Input},{Op::Input},{Op::Chain,0,1},{Op::Chain,2,1},{Op::Add,2,3}};Graph a(ns,{2,4},2,1),b(ns,{2,4},2,1,false,false);assert(a.steps()==3);a.run({V{19},V{4}});b.run({V{19},V{4}});assert(a.output(0)==b.output(0)&&a.output(1)==b.output(1));}
+size_t invalid=0;for(auto ns:{std::vector<Node>{{Op::Input},{Op::Add,1,0}},std::vector<Node>{{Op::Input},{Op::Input}},std::vector<Node>{{Op::Input},{static_cast<Op>(99),0,0}}}){try{Graph g(ns,{1},1,1);assert(false);}catch(const std::invalid_argument&){invalid++;}}
+std::cout<<"{\"cases\":"<<cases<<",\"values\":"<<values<<",\"rollback_cases\":"<<cases/4<<",\"invalid_graphs\":"<<invalid<<",\"packed\":"<<packed<<",\"wide_packed\":"<<wide<<",\"native\":"<<native<<"}\n";}
