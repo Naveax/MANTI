@@ -4,10 +4,32 @@
 
 Less computation. More performance.
 
-Experimental exact arithmetic, adaptive bit-width representation, incremental execution, geometry and physics research. Previously developed under the UACG name (V1–V50).
+Experimental exact arithmetic, adaptive bit-width representation, incremental execution, geometry and physics research. Formerly UACG. The migration keeps legacy identifiers to make historical experiments reproducible.
 
-## Status
+## Current baseline
 
-Research prototype, not a production release. CPU results are workload-specific. CUDA sources are experimental; physical GPU performance, energy and full-process memory have not been validated. Historical results are not additive speedups.
+V50 persistent exact lattice and rational fallback, derived from V46–V50. The public facade is `include/manti/manti.hpp`. This is a research prototype, not a production or alpha release. The current verified build is LP64 Linux, GCC, GMP and OpenMP; Windows and CUDA are not validated.
 
-Migration is in progress. The legacy version identifiers and reproducibility records will be preserved. No open-source license has yet been selected by the maintainer.
+```sh
+sudo apt-get install g++ cmake libgmp-dev python3
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMANTI_BUILD_BENCHMARKS=ON
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+`docs/V50.md` records the original benchmark methodology and limitations. Reported peak improvements are workload-specific and not additive: V50's equivalent rational-in/out maximum was 1.36x against V49; the distinct native-in/out contract reached 4.48x. GPU, energy and full-process memory have not been validated.
+
+## Layout
+
+- `include/manti/`: current native and rational contact APIs.
+- `tests/`: regression, boundary/fallback and independent Python Fraction oracle.
+- `benchmarks/`: reproducible CPU research benchmark and profile selector.
+- `research/`: historical versioned source and results (migration pending until imported).
+- `backends/cuda/experimental/`: unvalidated historical CUDA research (migration pending until imported).
+- `docs/`: research notes, inventory and roadmap.
+
+The original sources retain legacy namespaces. The first migration does not claim full DAG/geometry/physics unification. See `ROADMAP.md`.
+
+## License
+
+No open-source license has yet been selected by the maintainer. GMP and other dependencies retain their own licenses. Publication is not a license grant.

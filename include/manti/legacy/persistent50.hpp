@@ -1,0 +1,47 @@
+#pragma once
+#include "lattice49.hpp"
+namespace u50 {
+using u49::I;using u49::W;using u49::P;using u49::IV;using u49::Stats;using u49::Edit;using namespace contact46;
+struct NativeEdit {S id;P p;};
+struct Config {unsigned threads=1,factor=1; unsigned rebuild_percent=50; S parallel_min=64;};
+// Fixed exact lattice API. Caller chooses scale; never rounds. Single caller.
+class Contact {
+ I scale,R,C;Q r,k,unit;Config cfg;std::vector<P> a;IV f;std::vector<Key> keys;std::vector<S> slots;std::unordered_map<Key,std::vector<S>,Hash> cells;
+ std::vector<IV> buffers;std::vector<unsigned char> active;std::vector<S> ids,all;bool valid=false;
+ static I fd(I x,I d){return x/d-(x%d<0);}
+ Key key(const P& x)const{return {long(fd(x[0],C)),long(fd(x[1],C)),long(fd(x[2],C))};}
+ static void check_point(const P& x){for(I v:x)if(v<-(I(1)<<40)||v>(I(1)<<40))throw std::range_error("coordinate");}
+ void insert(S i,Key h){auto& v=cells[h];slots[i]=v.size();v.push_back(i);keys[i]=h;}
+ void remove(S i){auto it=cells.find(keys[i]);auto& v=it->second;S s=slots[i];v[s]=v.back();slots[v[s]]=s;v.pop_back();if(v.empty())cells.erase(it);}
+ void grid(){cells.clear();cells.reserve(a.size());for(S i=0;i<a.size();++i)insert(i,key(a[i]));}
+ void accumulate(S i,S j,IV& out,int sign,Stats& st)const{++st.candidates;P d;I d2=0;for(S t=0;t<3;++t){d[t]=a[i][t]-a[j][t];if(d[t]>=R||d[t]<=-R)return;d2+=d[t]*d[t];if(d2>=R*R)return;}++st.contacts;I m=(R*R-d2)*sign;for(S t=0;t<3;++t){I v=m*d[t];out[3*i+t]+=v;out[3*j+t]-=v;}}
+ void phase(const std::vector<S>& list,bool full,int sign,Stats& st){unsigned nt=list.size()<cfg.parallel_min?1:std::min<S>(cfg.threads,std::max<S>(1,list.size()));std::array<Stats,64> cnt{};const auto& map=cells;
+ if(nt>1){for(unsigned t=0;t<nt;++t)std::fill(buffers[t].begin(),buffers[t].end(),0);}
+ #pragma omp parallel for num_threads(nt) schedule(static) if(nt>1)
+ for(S z=0;z<list.size();++z){unsigned t=nt==1?0:omp_get_thread_num();auto& out=nt==1?f:buffers[t];S i=list[z];auto h=keys[i];for(long x=-1;x<=1;++x)for(long y=-1;y<=1;++y)for(long w=-1;w<=1;++w){auto it=map.find({h[0]+x,h[1]+y,h[2]+w});if(it!=map.end())for(S j:it->second)if(j!=i&&((!full&&!active[j])||j>i))accumulate(i,j,out,sign,cnt[t]);}}
+ if(nt>1){
+ #pragma omp parallel for num_threads(nt) schedule(static)
+ for(S i=0;i<f.size();++i)for(unsigned t=0;t<nt;++t)f[i]+=buffers[t][i];}
+ for(unsigned t=0;t<nt;++t){st.candidates+=cnt[t].candidates;st.contacts+=cnt[t].contacts;}}
+ void full(Stats& st){grid();std::fill(f.begin(),f.end(),0);phase(all,true,1,st);st.rebuilt=true;}
+ void ready()const{if(!valid)throw std::logic_error("reset required");}
+ public:
+ Contact(I s,I radius,Q stiffness,Config c={}):scale(s),R(radius),C(0),k(canonical(stiffness)),cfg(c){if(sizeof(long)<8||s<=0||s>1048576||R<=0||R>1048576||k<0||!c.factor||c.factor>1024||!c.threads||c.threads>64||c.rebuild_percent>101)throw std::invalid_argument("configuration");C=R*c.factor;r=canonical(Q(long(R),long(scale)));unit=k/Q(Z(long(s))*long(s)*long(s));}
+ void reset(std::vector<P> p){for(auto& x:p)check_point(x);if(W(p.size())*R*R*R*4>INT64_MAX)throw std::range_error("force bound");Contact next(scale,R,k,cfg);next.a=std::move(p);S n=next.a.size();next.f.resize(3*n);next.keys.resize(n);next.slots.resize(n);next.active.resize(n);next.ids.reserve(n);next.all.resize(n);std::iota(next.all.begin(),next.all.end(),0);if(cfg.threads>1)next.buffers.assign(cfg.threads,IV(3*n));Stats st;next.full(st);next.valid=true;*this=std::move(next);}
+ Stats update(const std::vector<NativeEdit>& e){ready();ids.clear(); // active flags are always cleared before returning or throwing.
+ for(auto& v:e){if(v.id>=a.size())throw std::invalid_argument("id");check_point(v.p);}
+ try{for(auto& v:e){if(active[v.id])throw std::invalid_argument("duplicate");active[v.id]=1;}}catch(...){for(auto& v:e)active[v.id]=0;throw;}
+ for(auto& v:e){if(a[v.id]!=v.p)ids.push_back(v.id);else active[v.id]=0;}
+ Stats st;st.moved=ids.size();if(ids.empty())return st;
+ bool rebuild=W(ids.size())*100>=W(a.size())*cfg.rebuild_percent;
+ try{if(!rebuild)phase(ids,false,-1,st);for(auto& v:e)if(active[v.id]){if(!rebuild){Key h=key(v.p);if(h!=keys[v.id]){remove(v.id);insert(v.id,h);}}a[v.id]=v.p;active[v.id]=0;}if(rebuild)full(st);else{for(S i:ids)active[i]=1;phase(ids,false,1,st);for(S i:ids)active[i]=0;}}catch(...){valid=false;throw;}return st;}
+ const IV& native_force()const{ready();return f;}
+ const std::vector<P>& native_positions()const{ready();return a;}
+ Q force_unit()const{return unit;}
+ V force()const{ready();V out(f.size());for(S i=0;i<f.size();++i)out[i]=unit*long(f[i]);return out;}
+ V positions()const{ready();V out(3*a.size());for(S i=0;i<a.size();++i)for(S j=0;j<3;++j)out[3*i+j]=canonical(Q(long(a[i][j]),long(scale)));return out;}
+ P encode(const u49::Point& p)const{P out;for(S t=0;t<3;++t){Q q=canonical(p[t]);Z z=q.get_num()*long(scale),d=q.get_den();if(!mpz_divisible_p(z.get_mpz_t(),d.get_mpz_t()))throw std::range_error("not on lattice");z/=d;if(!z.fits_slong_p())throw std::range_error("coordinate");out[t]=z.get_si();}check_point(out);return out;}
+ Stats update_rational(const std::vector<Edit>& e){std::vector<NativeEdit> v;v.reserve(e.size());for(auto& x:e)v.push_back({x.id,encode(x.p)});return update(v);}
+ S inline_bytes()const{S n=a.capacity()*sizeof(P)+f.capacity()*sizeof(I)+keys.capacity()*sizeof(Key)+(slots.capacity()+ids.capacity()+all.capacity())*sizeof(S)+active.capacity()+cells.bucket_count()*sizeof(void*);for(auto& x:cells)n+=sizeof(x)+x.second.capacity()*sizeof(S);for(auto& b:buffers)n+=sizeof(b)+b.capacity()*sizeof(I);return n;}
+};
+}
