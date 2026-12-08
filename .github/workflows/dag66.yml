@@ -23,6 +23,7 @@ jobs:
       - run: cmake --build build-v66 --parallel 2
       - run: ctest --test-dir build-v66 -V
       - if: matrix.sanitize == 'OFF'
+        shell: bash
         run: ./build-v66/bench66 | tee v66-raw.csv
       - if: matrix.sanitize == 'OFF'
         uses: actions/upload-artifact@v4
