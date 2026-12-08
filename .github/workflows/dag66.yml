@@ -1,0 +1,32 @@
+name: MANTI V66 exact DAG
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v66/**', '.github/workflows/dag66.yml']
+  pull_request:
+    paths: ['backends/dag/v66/**', '.github/workflows/dag66.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag66-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v66 -B build-v66 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v66 --parallel 2
+      - run: ctest --test-dir build-v66 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v66/bench66 | tee v66-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v66-raw
+          path: v66-raw.csv
