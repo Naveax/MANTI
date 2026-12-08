@@ -1,9 +1,10 @@
 #pragma once
 #include "lattice49.hpp"
+#include "../contact_filter.hpp"
 namespace u50 {
 using u49::I;using u49::W;using u49::P;using u49::IV;using u49::Stats;using u49::Edit;using namespace contact46;
 struct NativeEdit {S id;P p;};
-struct Config {unsigned threads=1,factor=1; unsigned rebuild_percent=50; S parallel_min=64;};
+struct Config {unsigned threads=1,factor=1; unsigned rebuild_percent=50; S parallel_min=64; bool use_avx2=false;};
 // Fixed exact lattice API. Caller chooses scale; never rounds. Single caller.
 class Contact {
  I scale,R,C;Q r,k,unit;Config cfg;std::vector<P> a;IV f;std::vector<Key> keys;std::vector<S> slots;std::unordered_map<Key,std::vector<S>,Hash> cells;
@@ -15,10 +16,14 @@ class Contact {
  void remove(S i){auto it=cells.find(keys[i]);auto& v=it->second;S s=slots[i];v[s]=v.back();slots[v[s]]=s;v.pop_back();if(v.empty())cells.erase(it);}
  void grid(){cells.clear();cells.reserve(a.size());for(S i=0;i<a.size();++i)insert(i,key(a[i]));}
  void accumulate(S i,S j,IV& out,int sign,Stats& st)const{++st.candidates;P d;I d2=0;for(S t=0;t<3;++t){d[t]=a[i][t]-a[j][t];if(d[t]>=R||d[t]<=-R)return;d2+=d[t]*d[t];if(d2>=R*R)return;}++st.contacts;I m=(R*R-d2)*sign;for(S t=0;t<3;++t){I v=m*d[t];out[3*i+t]+=v;out[3*j+t]-=v;}}
- void phase(const std::vector<S>& list,bool full,int sign,Stats& st){unsigned nt=list.size()<cfg.parallel_min?1:std::min<S>(cfg.threads,std::max<S>(1,list.size()));std::array<Stats,64> cnt{};const auto& map=cells;
+ void batch(S i,const std::array<S,4>& js,IV& out,int sign,Stats& st,manti::detail::ContactFilter filter)const{
+  std::array<P,4> q{a[js[0]],a[js[1]],a[js[2]],a[js[3]]};auto b=filter(a[i],q,R);st.candidates+=4;
+  for(unsigned lane=0;lane<4;++lane)if(b.mask&(1u<<lane)){++st.contacts;S j=js[lane];I m=(R*R-b.distance2[lane])*sign;for(S t=0;t<3;++t){I v=m*(a[i][t]-a[j][t]);out[3*i+t]+=v;out[3*j+t]-=v;}}
+ }
+ void phase(const std::vector<S>& list,bool full,int sign,Stats& st){unsigned nt=list.size()<cfg.parallel_min?1:std::min<S>(cfg.threads,std::max<S>(1,list.size()));std::array<Stats,64> cnt{};const auto& map=cells;auto filter=manti::detail::select_contact_filter(cfg.use_avx2);const bool vectorized=filter!=manti::detail::scalar_contacts4;
  if(nt>1){for(unsigned t=0;t<nt;++t)std::fill(buffers[t].begin(),buffers[t].end(),0);}
  #pragma omp parallel for num_threads(nt) schedule(static) if(nt>1)
- for(S z=0;z<list.size();++z){unsigned t=nt==1?0:omp_get_thread_num();auto& out=nt==1?f:buffers[t];S i=list[z];auto h=keys[i];for(long x=-1;x<=1;++x)for(long y=-1;y<=1;++y)for(long w=-1;w<=1;++w){auto it=map.find({h[0]+x,h[1]+y,h[2]+w});if(it!=map.end())for(S j:it->second)if(j!=i&&((!full&&!active[j])||j>i))accumulate(i,j,out,sign,cnt[t]);}}
+ for(S z=0;z<list.size();++z){unsigned t=nt==1?0:omp_get_thread_num();auto& out=nt==1?f:buffers[t];S i=list[z];auto h=keys[i];for(long x=-1;x<=1;++x)for(long y=-1;y<=1;++y)for(long w=-1;w<=1;++w){auto it=map.find({h[0]+x,h[1]+y,h[2]+w});if(it!=map.end()){std::array<S,4> js{};unsigned used=0;for(S j:it->second)if(j!=i&&((!full&&!active[j])||j>i)){if(!vectorized)accumulate(i,j,out,sign,cnt[t]);else{js[used++]=j;if(used==4){batch(i,js,out,sign,cnt[t],filter);used=0;}}}for(unsigned lane=0;lane<used;++lane)accumulate(i,js[lane],out,sign,cnt[t]);}}}
  if(nt>1){
  #pragma omp parallel for num_threads(nt) schedule(static)
  for(S i=0;i<f.size();++i)for(unsigned t=0;t<nt;++t)f[i]+=buffers[t][i];}
