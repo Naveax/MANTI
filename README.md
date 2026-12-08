@@ -47,3 +47,5 @@ V54 adds opt-in `Config.use_soa` for exact SIMD gathers from an additional persi
 V55 adds optional per-axis signed 8/16/32/64-bit coordinate mirrors (`Config.use_compact`), lossless promotion and exact SIMD staging. See [V55](docs/V55.md). The existing AoS remains authoritative.
 
 V56 adds optional sparse worker force accumulation (`Config.use_sparse_force`); dense worker buffers remain default. See [V56](docs/V56.md).
+
+V57 provides explicit measured calibration via `manti/calibrate_contact.hpp`; holdout and amortization gates preserve the caller baseline when the candidate is not justified. See [V57](docs/V57.md).
