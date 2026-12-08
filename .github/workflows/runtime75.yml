@@ -1,0 +1,45 @@
+name: MANTI V75 unified calibration
+on:
+  push:
+    branches: [main]
+    paths: ['backends/**', 'include/manti/**', '.github/workflows/runtime75.yml']
+  pull_request:
+    paths: ['backends/runtime/v75/**', '.github/workflows/runtime75.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-runtime75-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/runtime/v75 -B build-v75 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v75 --parallel 2
+      - shell: bash
+        run: ctest --test-dir build-v75 -V | tee v75-test.log
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          grep -E '^[0-9]+: (sample|decision),' v75-test.log | sed -E 's/^[0-9]+: //' > v75-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v75-raw
+          path: v75-raw.csv
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: cmake -S backends/runtime/v75 -B build-v75 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v75 --parallel 2
+      - run: ctest --test-dir build-v75 -V
