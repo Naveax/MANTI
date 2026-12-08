@@ -41,3 +41,5 @@ No open-source license has yet been selected by the maintainer. GMP and other de
 ## Optional exact SIMD paths
 
 V53 retains scalar (default), AVX2 and AVX-512F. Set `Config.use_avx2` and/or `Config.use_avx512` explicitly. Unsupported ISA paths fall back safely. See [V53](docs/V53.md). No universal speedup or full Windows support is claimed.
+
+V54 adds opt-in `Config.use_soa` for exact SIMD gathers from an additional persistent axis mirror. Original AoS remains the default; see [V54](docs/V54.md).
