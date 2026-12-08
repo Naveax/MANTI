@@ -1,0 +1,43 @@
+name: MANTI V79 combined mathematical pipeline
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/**', 'backends/cuda/v58/**', '.github/workflows/dag79.yml']
+  pull_request:
+    paths: ['backends/dag/**', 'backends/cuda/v58/**', '.github/workflows/dag79.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag79-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v79 -B build-v79 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v79 --parallel 2
+      - run: ctest --test-dir build-v79 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v79/bench79 | tee v79-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v79-raw
+          path: v79-raw.csv
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: cmake -S backends/dag/v79 -B build-v79 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v79 --parallel 2
+      - run: ctest --test-dir build-v79 -V

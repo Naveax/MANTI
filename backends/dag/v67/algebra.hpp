@@ -5,6 +5,8 @@ namespace manti::dag67 {
 using dag66::Q;using dag66::Id;using dag66::Op;using dag66::Builder;using dag66::Edit;using dag66::Stats;
 struct Fact {bool total=false,constant=false;Q value=0;};
 struct RewriteStats {std::size_t source_ops=0,folded=0,identities=0,total_elisions=0;};
+// Optional graph snapshot for downstream execution; original API unchanged.
+struct Export {Builder graph;std::vector<Id> outputs,input_map;};
 // Only total expressions may be discarded. No assumptions about runtime input values.
 class Optimized {
     std::vector<Id> inputs_,mapping_;
@@ -13,7 +15,7 @@ class Optimized {
     RewriteStats stats_;
     bool ready_=false;
 public:
-    Optimized(const Builder& source,const std::vector<Id>& outputs){
+    Optimized(const Builder& source,const std::vector<Id>& outputs,Export* exported=nullptr){
         dag66::Engine original(source,outputs);inputs_=original.inputs();
         const auto& nodes=source.nodes();mapping_.resize(nodes.size());retained_.resize(nodes.size());
         std::vector<unsigned char> reachable(nodes.size());
@@ -46,8 +48,10 @@ public:
             mapping_[i]=record(id,{x.total&&y.total&&(n.op!=Op::div||(y.constant&&y.value!=0)),false,0});
         }
         std::vector<Id> mapped;for(auto id:outputs)mapped.push_back(mapping_[id]);
+        if(exported){exported->graph=b;exported->outputs=mapped;}
         engine_=std::make_unique<dag66::Engine>(b,std::move(mapped));
         for(auto i:inputs_)retained_[i]=std::binary_search(engine_->inputs().begin(),engine_->inputs().end(),mapping_[i]);
+        if(exported){exported->input_map.clear();for(std::size_t k=0;k<inputs_.size();++k)if(retained_[inputs_[k]])exported->input_map.push_back(k);}
     }
     const std::vector<Id>& inputs()const noexcept{return inputs_;}
     RewriteStats rewrite_stats()const noexcept{return stats_;}
