@@ -1,0 +1,32 @@
+name: MANTI V81 regional adaptive DAG
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v81/**', 'backends/dag/v66/**', 'backends/dag/v68/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v74/policy.hpp', 'backends/runtime/v75/calibration.hpp', '.github/workflows/dag81.yml']
+  pull_request:
+    paths: ['backends/dag/v81/**', 'backends/dag/v66/**', 'backends/dag/v68/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v74/policy.hpp', 'backends/runtime/v75/calibration.hpp', '.github/workflows/dag81.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag81-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v81 -B build-v81 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v81 --parallel 2
+      - run: ctest --test-dir build-v81 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v81/bench81 | tee v81-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v81-raw
+          path: v81-raw.csv
