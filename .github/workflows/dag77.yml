@@ -1,0 +1,32 @@
+name: MANTI V77 DAG liveness
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v77/**', 'backends/dag/v66/**', '.github/workflows/dag77.yml']
+  pull_request:
+    paths: ['backends/dag/v77/**', 'backends/dag/v66/**', '.github/workflows/dag77.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag77-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v77 -B build-v77 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v77 --parallel 2
+      - run: ctest --test-dir build-v77 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v77/bench77 | tee v77-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v77-raw
+          path: v77-raw.csv
