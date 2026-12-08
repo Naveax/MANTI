@@ -3,6 +3,8 @@
 #include <array>
 #include <algorithm>
 #include <cstdint>
+#include <cstddef>
+#include <limits>
 #include <type_traits>
 namespace manti::geometry71 {
 using I=std::int64_t;using Z=mpz_class;
