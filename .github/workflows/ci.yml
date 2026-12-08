@@ -21,9 +21,9 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }} -DMANTI_BUILD_BENCHMARKS=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
-      - name: Record V56 sparse worker timings (diagnostic only)
+      - name: Record V57 calibration timings (diagnostic only)
         if: matrix.sanitize == 'OFF'
-        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench56 | tee v56-benchmark.csv
+        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench57 | tee v57-benchmark.csv
         shell: bash
   windows-filter:
     runs-on: windows-2022
