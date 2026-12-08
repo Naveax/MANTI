@@ -12,12 +12,13 @@ inline std::size_t ops(const Builder& b,const std::vector<Id>& out){
     auto r=reachable(b,out);std::size_t count=0;for(Id i=0;i<r.size();++i)if(r[i]&&b.nodes()[i].op!=Op::input&&b.nodes()[i].op!=Op::constant)++count;return count;
 }
 struct Options {bool factor=true,horner=true;unsigned max_degree=32;};
+struct Export {Builder graph;std::vector<Id> outputs;};
 class Optimized {
     std::unique_ptr<dag66::Engine> engine_;
     std::vector<Id> original_inputs_,mapped_inputs_;
     RewriteStats stats_;
 public:
-    Optimized(const Builder& source,const std::vector<Id>& outputs,Options o={}){
+    Optimized(const Builder& source,const std::vector<Id>& outputs,Options o={},Export* exported=nullptr){
         if(!o.max_degree||o.max_degree>64)throw std::invalid_argument("degree budget");
         dag66::Engine original(source,outputs);original_inputs_=original.inputs();
         const auto& nodes=source.nodes();auto active=reachable(source,outputs);stats_.before=ops(source,outputs);
@@ -83,8 +84,9 @@ public:
         bool same_inputs=trial.inputs().size()==original_inputs_.size();
         for(std::size_t i=0;same_inputs&&i<original_inputs_.size();++i)same_inputs=trial.inputs()[i]==map[original_inputs_[i]];
         if(stats_.after<stats_.before&&same_inputs){
+            if(exported){exported->graph=b;exported->outputs=mapped;}
             stats_.accepted=true;engine_=std::make_unique<dag66::Engine>(std::move(trial));for(auto i:original_inputs_)mapped_inputs_.push_back(map[i]);
-        }else{stats_.after=stats_.before;engine_=std::make_unique<dag66::Engine>(std::move(original));mapped_inputs_=original_inputs_;}
+        }else{if(exported){exported->graph=source;exported->outputs=outputs;}stats_.after=stats_.before;engine_=std::make_unique<dag66::Engine>(std::move(original));mapped_inputs_=original_inputs_;}
     }
     const std::vector<Id>& inputs()const noexcept{return original_inputs_;}
     RewriteStats rewrite_stats()const noexcept{return stats_;}
