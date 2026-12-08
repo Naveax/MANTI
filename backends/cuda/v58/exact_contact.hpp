@@ -6,7 +6,7 @@
 #include <vector>
 namespace manti::cuda58 {
 using I=std::int64_t;
-struct Point { I x=0,y=0,z=0; };
+struct Point { I x,y,z; }; // POD: shared CUDA tiles require trivial initialization.
 inline bool operator==(const Point& a,const Point& b) noexcept{return a.x==b.x&&a.y==b.y&&a.z==b.z;}
 inline bool operator!=(const Point& a,const Point& b) noexcept{return !(a==b);}
 inline constexpr I coordinate_limit=I(1)<<40;
