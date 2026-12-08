@@ -1,0 +1,34 @@
+name: MANTI V72 integrated runtime
+on:
+  push:
+    branches: [main]
+    paths: ['backends/**', 'include/manti/**', '.github/workflows/runtime72.yml']
+  pull_request:
+    paths: ['backends/**', 'include/manti/**', '.github/workflows/runtime72.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-runtime72-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/runtime/v72 -B build-v72 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v72 --parallel 2
+      - run: ctest --test-dir build-v72 -V
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: cmake -S backends/runtime/v72 -B build-v72 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v72 --parallel 2
+      - run: ctest --test-dir build-v72 -V
