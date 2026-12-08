@@ -45,3 +45,5 @@ V53 retains scalar (default), AVX2 and AVX-512F. Set `Config.use_avx2` and/or `C
 V54 adds opt-in `Config.use_soa` for exact SIMD gathers from an additional persistent axis mirror. Original AoS remains the default; see [V54](docs/V54.md).
 
 V55 adds optional per-axis signed 8/16/32/64-bit coordinate mirrors (`Config.use_compact`), lossless promotion and exact SIMD staging. See [V55](docs/V55.md). The existing AoS remains authoritative.
+
+V56 adds optional sparse worker force accumulation (`Config.use_sparse_force`); dense worker buffers remain default. See [V56](docs/V56.md).
