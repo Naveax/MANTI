@@ -1,0 +1,31 @@
+name: MANTI V65 concurrent hybrid
+on:
+  push:
+    branches: [main]
+    paths: ['backends/hybrid/v65/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/hybrid65.yml']
+  pull_request:
+    paths: ['backends/hybrid/v65/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/hybrid65.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-hybrid65-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S backends/hybrid/v65 -B build-v65 -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v65 --parallel 2
+      - run: ctest --test-dir build-v65 -V
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++
+      - run: nvcc --version
+      - run: cmake -S backends/hybrid/v65 -B build-v65 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v65 --parallel 2
+      - run: ctest --test-dir build-v65 -V
