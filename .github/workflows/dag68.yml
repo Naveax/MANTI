@@ -1,0 +1,32 @@
+name: MANTI V68 adaptive arithmetic
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v68/**', 'backends/dag/v66/**', '.github/workflows/dag68.yml']
+  pull_request:
+    paths: ['backends/dag/v68/**', 'backends/dag/v66/**', '.github/workflows/dag68.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag68-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v68 -B build-v68 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v68 --parallel 2
+      - run: ctest --test-dir build-v68 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v68/bench68 | tee v68-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v68-raw
+          path: v68-raw.csv
