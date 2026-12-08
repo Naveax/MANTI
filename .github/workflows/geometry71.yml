@@ -1,0 +1,32 @@
+name: MANTI V71 exact geometry
+on:
+  push:
+    branches: [main]
+    paths: ['backends/geometry/v71/**', '.github/workflows/geometry71.yml']
+  pull_request:
+    paths: ['backends/geometry/v71/**', '.github/workflows/geometry71.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-geometry71-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/geometry/v71 -B build-v71 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v71 --parallel 2
+      - run: ctest --test-dir build-v71 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v71/bench71 | tee v71-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v71-raw
+          path: v71-raw.csv
