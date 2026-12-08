@@ -11,7 +11,7 @@ int main(){
     auto unsafe_sub=b.binary(Op::sub,partial,partial),identity=b.binary(Op::add,x,z);
     auto folded=b.binary(Op::mul,two,two);
     std::vector<Id> outs{canceled,zero,unsafe,unsafe_sub,identity,folded};
-    dag66::Engine ref(b,outs);Optimized opt(b,outs);ck(opt.inputs()==ref.inputs());
+    manti::dag66::Engine ref(b,outs);Optimized opt(b,outs);ck(opt.inputs()==ref.inputs());
     auto a=ref.reset({3,2}),c=opt.reset({3,2});ck(opt.outputs()==ref.outputs());ck(c.evaluated<a.evaluated);
     auto saved=opt.outputs();ck(domain([&]{opt.update({{y,0}});}));ck(opt.outputs()==saved);
     ck(domain([&]{opt.reset({3,0});}));ck(opt.outputs()==saved);
@@ -35,7 +35,7 @@ int main(){
             pool.push_back(b.binary(op,a,c));
         }
         std::vector<Id> outs=inputs;outs.insert(outs.end(),pool.end()-12,pool.end());
-        dag66::Engine ref(b,outs);Optimized opt(b,outs);ck(ref.inputs()==opt.inputs());
+        manti::dag66::Engine ref(b,outs);Optimized opt(b,outs);ck(ref.inputs()==opt.inputs());
         bool ready=false;std::vector<Q> values(6,1);
         for(unsigned k=0;k<64;++k){
             auto next=values;std::vector<Edit> edits;

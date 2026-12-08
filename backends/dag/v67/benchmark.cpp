@@ -10,7 +10,7 @@ int main(){
     Builder b;auto z=b.constant(0),one=b.constant(1),two=b.constant(2);std::vector<Id> out;std::vector<Q> p(n,3);
     for(unsigned i=0;i<n;++i){auto x=b.input();auto a=b.binary(Op::add,x,z);auto m=b.binary(Op::mul,a,one);auto t=b.binary(Op::add,m,two);
         auto dead=b.binary(Op::sub,t,t);auto zero=b.binary(Op::mul,t,z);auto u=b.binary(Op::add,dead,zero);out.push_back(b.binary(Op::add,t,u));}
-    dag66::Engine ref(b,out);Optimized opt(b,out);
+    manti::dag66::Engine ref(b,out);Optimized opt(b,out);
     for(unsigned k=0;k<10;++k){double a=0,c=0;Stats x,y;auto run=[&](auto& engine,Stats& s,double& time){auto start=Clock::now();s=engine.reset(p);time=std::chrono::duration<double,std::micro>(Clock::now()-start).count();};
         if(rng()%2){run(ref,x,a);run(opt,y,c);}else{run(opt,y,c);run(ref,x,a);}
         if(ref.outputs()!=opt.outputs())throw std::runtime_error("parity");
