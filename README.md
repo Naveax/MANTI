@@ -37,3 +37,7 @@ The original sources retain legacy namespaces. The first migration does not clai
 ## License
 
 No open-source license has yet been selected by the maintainer. GMP and other dependencies retain their own licenses. Publication is not a license grant.
+
+## Optional exact SIMD paths
+
+V53 retains scalar (default), AVX2 and AVX-512F. Set `Config.use_avx2` and/or `Config.use_avx512` explicitly. Unsupported ISA paths fall back safely. See [V53](docs/V53.md). No universal speedup or full Windows support is claimed.

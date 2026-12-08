@@ -21,3 +21,14 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }} -DMANTI_BUILD_BENCHMARKS=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
+      - name: Record V53 resident update timings (diagnostic only)
+        if: matrix.sanitize == 'OFF'
+        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench53 | tee v53-benchmark.csv
+        shell: bash
+  windows-filter:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DMANTI_FILTER_ONLY=ON
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
