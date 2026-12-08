@@ -21,13 +21,9 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }} -DMANTI_BUILD_BENCHMARKS=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
-      - name: Record V53 resident update timings (diagnostic only)
+      - name: Record V55 resident layout timings (diagnostic only)
         if: matrix.sanitize == 'OFF'
-        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench53 | tee v53-benchmark.csv
-        shell: bash
-      - name: Record V54 resident layout timings (diagnostic only)
-        if: matrix.sanitize == 'OFF'
-        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench54 | tee v54-benchmark.csv
+        run: OMP_DYNAMIC=false OMP_NUM_THREADS=4 ./build/bench55 | tee v55-benchmark.csv
         shell: bash
   windows-filter:
     runs-on: windows-2022
