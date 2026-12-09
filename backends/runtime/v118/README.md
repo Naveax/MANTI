@@ -3,3 +3,6 @@ Accepted V111 stateful contact versus independent row-incremental control, V99/V
 
 ## Stage 2
 V115 accepted on main; V117 also accepted but uses a distinct prepared-geometry contract. Added both indexed V115 routes. Expanded spacing profiles to 4/16/64/128 with new trajectory seeds 1180202/1180203. 24 profiles, 8 routes, 9 trials = 1728 records/compiler. Strict independent CSV audit rejects incomplete, duplicate, unknown, nonfinite or inconsistent records; reports cold, warm and total medians and total p95 per route. Ratios use best observed previous route as retrospective comparison, not deployed selection. V116 inclusion remains gated by its acceptance. Historical stage 1 exact 476e138b, run 48317848369, remains preserved.
+
+## Stage 3
+Accepted V116 on main c79d92fa515195964f78c7f79aa768c0bcaed292. Add patched and adaptive V116 routes to the same cold-inclusive trajectory benchmark. Fresh seeds 1180302/1180303. 24 profiles, 10 routes, nine independent trials, 2160 records per compiler. Audit separately reports V115 against pre-index routes and V116 against all eight previous routes, including independent incremental control. Retrospective best-route comparisons, not a deployment selector. Stage 2 evidence d790142d / run 48318816592 preserved.

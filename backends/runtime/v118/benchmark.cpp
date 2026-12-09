@@ -6,7 +6,7 @@
 #include <numeric>
 using namespace manti::runtime118;using Clock=std::chrono::steady_clock;
 int main(){
-    std::mt19937_64 data(1180202),order_rng(1180203);
+    std::mt19937_64 data(1180302),order_rng(1180303);
     std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
     std::cout<<"n,spacing,dirty,route,rep,cold_ns,warm_ns,total_ns\n";
     auto all=routes();

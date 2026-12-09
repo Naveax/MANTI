@@ -1,4 +1,4 @@
-"""Strict audit of complete V118 stage-2 trajectory evidence."""
+"""Strict audit of complete V118 stage-3 trajectory evidence."""
 import csv
 import json
 import math
@@ -9,7 +9,7 @@ from itertools import product
 
 HEADER = ["n","spacing","dirty","route","rep","cold_ns","warm_ns","total_ns"]
 ROUTES = ("control_row_incremental","v99_full","v105_full","v110_full",
-          "v111_delta","v111_adaptive","v115_indexed","v115_adaptive")
+          "v111_delta","v111_adaptive","v115_indexed","v115_adaptive","v116_patched","v116_adaptive")
 PROFILES = tuple(product((512,2048),(4,16,64,128),(1,8,64)))
 REPS = set(range(9))
 
@@ -49,9 +49,11 @@ def audit(lines):
             summaries[r]={"cold_ns":c,"warm_ns":w,"total_ns":t,
                           "p95_total_ns":max(v[2] for v in vals)}
         prior=min(summaries[r]["total_ns"] for r in ROUTES[:6])
-        indexed=min(summaries[r]["total_ns"] for r in ROUTES[6:])
+        indexed=min(summaries[r]["total_ns"] for r in ROUTES[6:8])
+        patched=min(summaries[r]["total_ns"] for r in ROUTES[8:])
         result.append({"n":p[0],"spacing":p[1],"dirty":p[2],"routes":summaries,
-                       "indexed_vs_best_prior_total":prior/indexed})
+                       "indexed_vs_best_prior_total":prior/indexed,
+                       "patched_vs_best_prior_total":min(prior,indexed)/patched})
     return {"profiles":len(PROFILES),"routes":len(ROUTES),"samples":len(expected)*len(REPS),"results":result}
 
 if __name__=="__main__":

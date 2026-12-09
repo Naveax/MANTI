@@ -12,9 +12,10 @@ def fixture():
 class AuditTest(unittest.TestCase):
     def test_complete(self):
         result=audit(fixture())
-        self.assertEqual(result["samples"],1728)
+        self.assertEqual(result["samples"],2160)
         self.assertEqual(result["profiles"],24)
         self.assertEqual(result["results"][0]["indexed_vs_best_prior_total"],1)
+        self.assertEqual(result["results"][0]["patched_vs_best_prior_total"],1)
     def test_rejections(self):
         base=fixture()
         wrong_total=base.copy();wrong_total[1]=wrong_total[1][:-2]+"31"

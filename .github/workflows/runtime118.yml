@@ -1,7 +1,7 @@
 name: MANTI V118 stateful trajectory evidence
 on:
   pull_request:
-    paths: ['backends/runtime/v118/**', 'backends/physics/v111/**', 'backends/physics/v115/**', 'backends/physics/v110/**', 'backends/physics/v105/**', 'backends/physics/v99/**', 'backends/cuda/v58/**', '.github/workflows/runtime118.yml']
+    paths: ['backends/runtime/v118/**', 'backends/physics/v111/**', 'backends/physics/v115/**', 'backends/physics/v116/**', 'backends/physics/v110/**', 'backends/physics/v105/**', 'backends/physics/v99/**', 'backends/cuda/v58/**', '.github/workflows/runtime118.yml']
 permissions:
   contents: read
 jobs:
