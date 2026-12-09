@@ -1,0 +1,111 @@
+#pragma once
+#include "../v124/triangle.hpp"
+#include <cstring>
+#include <type_traits>
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__) && !defined(_MSC_VER)
+#define MANTI129_AVX2 1
+#else
+#define MANTI129_AVX2 0
+#endif
+namespace manti::geometry129 {
+using geometry124::I;using geometry124::Point;using geometry124::Triangle;
+using geometry124::Queries;using geometry124::Locations;using geometry124::Location;
+using S=std::int32_t;using U=std::uint64_t;
+enum class Mode{scalar,adaptive,avx2};
+static_assert(std::is_same_v<std::underlying_type_t<Location>,int> && sizeof(Location)==4);
+static_assert(int(Location::outside)==0&&int(Location::boundary)==1&&int(Location::inside)==2);
+class Tile{
+    Point lo_,hi_;
+    using Pair=std::array<std::int16_t,2>;
+    static_assert(sizeof(Pair)==4);
+    std::vector<Pair> xy_;
+    friend class Prepared;
+    bool contains(Point p)const noexcept{return p[0]>=lo_[0]&&p[0]<=hi_[0]&&p[1]>=lo_[1]&&p[1]<=hi_[1];}
+public:
+    Tile(Point lo,Point hi,const Queries& q):lo_(lo),hi_(hi){
+        for(unsigned j=0;j<2;++j)if(lo[j]>hi[j]||U(hi[j])-U(lo[j])>(U(1)<<14))throw std::invalid_argument("tile extent");
+        xy_.reserve(q.size());
+        for(auto p:q){
+            bool ok=contains(p);
+            // -1 is disjoint from valid local x in [0,16384].
+            xy_.push_back(ok?Pair{std::int16_t(p[0]-lo[0]),std::int16_t(p[1]-lo[1])}:Pair{-1,0});
+        }
+    }
+    std::size_t size()const noexcept{return xy_.size();}
+};
+class Prepared{
+    Point lo_,hi_;
+    struct Edge{std::int16_t x,y;S c;};
+    std::array<Edge,3> edges_{};
+    bool degenerate_=false;
+    Location scalar(const Tile& q,std::size_t i)const noexcept{
+        if(q.xy_[i][0]<0)return Location::outside;
+        bool boundary=false;
+        for(auto e:edges_){
+            S v=e.x*q.xy_[i][0]+e.y*q.xy_[i][1]+e.c;
+            if(v<0)return Location::outside;boundary|=v==0;
+        }return boundary?Location::boundary:Location::inside;
+    }
+#if MANTI129_AVX2
+    __attribute__((target("avx2"))) void batch(const Tile& q,Locations& out,std::size_t& i)const noexcept{
+        auto zero=_mm256_setzero_si256();
+        __m256i coeff[3],ac[3];
+        for(unsigned j=0;j<3;++j){
+            const auto x=edges_[j].x,y=edges_[j].y;
+            coeff[j]=_mm256_setr_epi16(x,y,x,y,x,y,x,y,x,y,x,y,x,y,x,y);
+            ac[j]=_mm256_set1_epi32(edges_[j].c);
+        }
+        for(;q.size()-i>=8;i+=8){
+            auto xy=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(q.xy_.data()+i));
+            // x is the low 16-bit lane of each pair on this x86 path.
+            // Valid x in [0,16384]; -1 sentinel alone marks rejection.
+            auto reject=_mm256_srai_epi32(_mm256_slli_epi32(xy,16),31);
+            if(_mm256_movemask_ps(_mm256_castsi256_ps(reject))==255){
+                std::memcpy(out.data()+i,&zero,sizeof(zero));continue;
+            }
+            auto boundary=zero;
+            for(unsigned j=0;j<3;++j){
+                // Signed16 coefficients/coordinates have magnitude <=2^14.
+                // Pair sum <=2^29, plus constant <=2^29: no overflow.
+                auto v=_mm256_add_epi32(_mm256_madd_epi16(xy,coeff[j]),ac[j]);
+                reject=_mm256_or_si256(reject,_mm256_cmpgt_epi32(zero,v));
+                boundary=_mm256_or_si256(boundary,_mm256_cmpeq_epi32(zero,v));
+            }
+            auto code=_mm256_andnot_si256(reject,_mm256_add_epi32(_mm256_set1_epi32(2),boundary));
+            std::memcpy(out.data()+i,&code,sizeof(code));
+        }
+    }
+#endif
+public:
+    Prepared(const Tile& q,const Triangle& t):lo_(q.lo_),hi_(q.hi_){
+        Triangle local;
+        for(unsigned i=0;i<3;++i){
+            if(!q.contains(t[i]))throw std::invalid_argument("triangle outside tile");
+            for(unsigned j=0;j<2;++j)local[i][j]=t[i][j]-lo_[j];
+        }
+        int sign=geometry71::sign(geometry71::det2(local[0],local[1],local[2]));
+        degenerate_=sign==0;if(degenerate_)return;
+        // All local coordinates in [0,2^14]. Four products bound each
+        // signed edge expression by 2^30. No unchecked narrowing.
+        for(unsigned i=0;i<3;++i){
+            auto a=local[i],b=local[(i+1)%3];
+            I x=(a[1]-b[1])*sign,y=(b[0]-a[0])*sign;
+            edges_[i]={std::int16_t(x),std::int16_t(y),S(-(x*a[0]+y*a[1]))};
+        }
+    }
+    Locations locate(const Tile& q,Mode mode=Mode::adaptive)const{
+        if(q.lo_!=lo_||q.hi_!=hi_)throw std::invalid_argument("tile domain mismatch");
+        if(mode!=Mode::scalar&&mode!=Mode::adaptive&&mode!=Mode::avx2)throw std::invalid_argument("mode");
+        const bool vec=mode!=Mode::scalar&&geometry124::available();
+        if(mode==Mode::avx2&&!vec)throw std::invalid_argument("AVX2 unavailable");
+        if(degenerate_)return Locations(q.size(),Location::degenerate);
+        Locations out(q.size());std::size_t i=0;
+#if MANTI129_AVX2
+        if(vec)batch(q,out,i);
+#endif
+        for(;i<q.size();++i)out[i]=scalar(q,i);
+        return out;
+    }
+};
+}
+#undef MANTI129_AVX2
