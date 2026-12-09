@@ -1,7 +1,7 @@
 name: MANTI V106 independent blind holdout
 on:
   pull_request:
-    paths: ['backends/runtime/v106/**', 'backends/runtime/v100/**', 'backends/runtime/v95/**', 'backends/runtime/v75/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v74/**', '.github/workflows/runtime106.yml']
+    paths: ['backends/runtime/v106/**', 'backends/runtime/v103/**', 'backends/runtime/v104/**', 'backends/physics/v105/**', 'backends/runtime/v100/**', 'backends/runtime/v95/**', 'backends/runtime/v75/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v74/**', '.github/workflows/runtime106.yml']
 permissions:
   contents: read
 jobs:

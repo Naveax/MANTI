@@ -1,0 +1,34 @@
+#include "range.hpp"
+#include "../../dag/v90/candidate.hpp"
+#include "../../dag/v91/candidate.hpp"
+#include "../../dag/v97/candidate.hpp"
+#include <chrono>
+#include <random>
+#include <iostream>
+using namespace manti::runtime104;using manti::dag66::Op;using Clock=std::chrono::steady_clock;
+int main(){
+    Builder b;auto x=b.input(),y=b.input(),v=b.binary(Op::mul,x,y),two=b.constant(2);
+    for(unsigned j=0;j<12;++j)v=b.binary(Op::add,b.binary(Op::div,v,two),y);
+    std::vector<Id> out{v};manti::dag66::Engine ref(b,out);std::mt19937_64 rng(1040105);
+    std::cout<<"n,profile,engine,workers,route,rep,us\n";
+    for(unsigned n:{128u,4096u,16384u})for(unsigned profile:{0u,1u,2u}){
+        Rows rows,expected;mpz_class big=1;big<<=240;
+        for(unsigned i=0;i<n;++i){
+            Q a(long(rng()%127)-63),d(long(rng()%127)-63);
+            if(profile==1){a/=1+i%7;d/=1+i%11;}if(profile==2)a+=Q(big);
+            rows.push_back({a,d});ref.reset(rows.back());expected.push_back(ref.outputs());
+        }
+        std::array<Candidate,3> base{manti::dag90::candidate(b,out),manti::dag91::candidate(b,out),manti::dag97::candidate(b,out)};
+        for(unsigned engine=0;engine<3;++engine)for(unsigned w:{1u,2u,4u}){
+            auto legacy=manti::runtime94::candidate(base[engine],{w,64}).factory();
+            auto modern=candidate(b,out,static_cast<Engine>(engine),{w,64}).factory();
+            std::array<manti::runtime94::Call,2> calls{std::move(legacy),std::move(modern)};
+            std::array<unsigned,2> order{0,1};
+            for(unsigned rep=0;rep<10;++rep){std::shuffle(order.begin(),order.end(),rng);for(auto route:order){
+                auto t=Clock::now();auto v=calls[route](rows);auto us=std::chrono::duration<double,std::micro>(Clock::now()-t).count();
+                if(v!=expected)throw std::runtime_error("benchmark parity");
+                if(rep)std::cout<<n<<','<<profile<<','<<engine<<','<<w<<','<<route<<','<<rep-1<<','<<us<<'\n';
+            }}
+        }
+    }
+}

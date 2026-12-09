@@ -1,13 +1,12 @@
 #include "measurement.hpp"
-#include "../../dag/v102/candidate.hpp"
+#include "catalog.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 using namespace manti::runtime100;
 using namespace manti;
 int main(){
-    std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);std::mt19937_64 rng(1060106);Options o;o.workers=4;o.min_rows=256;
+    std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);std::mt19937_64 rng(1060206);Options o;o.workers=4;o.min_rows=256;
     for(unsigned kind=0;kind<3;++kind)for(unsigned mix:{0u,1u,2u}){
-        auto f=fixture(kind);auto c=manti::runtime100::math_routes(f.graph,f.outputs,o);
-        manti::dag102::append(c,f.graph,f.outputs);
+        auto f=fixture(kind);auto c=manti::runtime106::math_catalog(f.graph,f.outputs,o);
         MathCandidate classic{"classic_gmp_formula",[kind](){return [kind](const Rows& r){return formula(kind,r);};}};
         std::vector<MathCandidate> baseline{classic,runtime94::candidate(classic,{2,256}),runtime94::candidate(classic,{4,256})};
         MathCandidate raw{"classic_raw_gmp_formula",[kind](){return [kind](const Rows& r){return manti::runtime100::classic::raw_formula(kind,r);};}};
@@ -27,7 +26,7 @@ int main(){
         manti::runtime106::measure(profile==0?"geometry_small":profile==1?"geometry_mixed":profile==2?"geometry_full":"geometry_degenerate",16384,baseline,c,c.front().factory,train,validation,blind);
     }
     for(I s:{1,4,16,32,128}){
-        auto c=manti::runtime100::contact_routes(o);std::vector<Contact> train,validation,blind;
+        auto c=manti::runtime106::contact_catalog(o);std::vector<Contact> train,validation,blind;
         for(unsigned k=0;k<8;++k)(k<2?train:k<4?validation:blind).push_back(scene(4096,s,rng));
         std::vector<ContactCandidate> baseline{
           {"classic_all_pairs",[](){return [](const Contact& c){return cuda58::cpu_reference(c.points,c.radius);};}},

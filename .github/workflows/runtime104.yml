@@ -1,0 +1,28 @@
+name: MANTI V104 borrowed range CPU execution
+on:
+  pull_request:
+    paths: ['backends/runtime/v104/**', 'backends/runtime/v94/**', 'backends/dag/v97/**', 'backends/physics/v92/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/runtime104.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/runtime/v104 -B build-v104 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v104 --parallel 2
+      - run: ctest --test-dir build-v104 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v104/bench104 | tee v104-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v104-${{ matrix.compiler }}
+          path: v104-raw.csv
