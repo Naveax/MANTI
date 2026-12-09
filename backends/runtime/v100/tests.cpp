@@ -6,7 +6,7 @@ int main(){
     std::mt19937_64 rng(1000102);std::size_t checks=0,routes=0;
     for(unsigned kind=0;kind<3;++kind){
         auto f=fixture(kind);Options o;o.workers=4;o.min_rows=16;
-        auto candidates=math_routes(f.graph,f.outputs,o);routes+=candidates.size();
+        auto candidates=manti::runtime100::math_routes(f.graph,f.outputs,o);routes+=candidates.size();
         for(unsigned mix=0;mix<3;++mix){
             auto rows=input(kind,67+mix,mix,rng);auto expected=reference(f,rows);
             ck(classic::raw_formula(kind,rows)==expected);ck(formula(kind,rows)==expected);
@@ -17,14 +17,14 @@ int main(){
             checks+=3*rows.size();
         }
     }
-    auto g=geometry_routes();routes+=g.size();
+    auto g=manti::runtime100::geometry_routes();routes+=g.size();
     for(unsigned profile=0;profile<3;++profile){
         Geometry rows(259);
         for(unsigned i=0;i<rows.size();++i)for(auto& p:rows[i])for(auto& v:p)v=(profile==2||(profile==1&&i%8==0))?static_cast<I>(rng()):I(rng()%2001)-1000;
         auto ref=g.front().factory()(rows);
         for(auto& c:g){ck(c.factory()(rows)==ref);checks+=rows.size();}
     }
-    auto p=contact_routes();routes+=p.size();
+    auto p=manti::runtime100::contact_routes();routes+=p.size();
     for(I spacing:{1,4,16,32,128}){
         auto c=scene(259,spacing,rng);for(auto& a:c.points){a.x-=128;a.y-=64;a.z-=32;}
         auto expected=manti::cuda58::cpu_reference(c.points,c.radius);

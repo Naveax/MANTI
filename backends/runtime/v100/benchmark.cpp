@@ -39,7 +39,7 @@ using namespace manti;
 int main(){
     std::cout<<std::setprecision(12);std::mt19937_64 rng(1000100);Options o;o.workers=4;o.min_rows=256;
     for(unsigned kind=0;kind<3;++kind)for(unsigned mix:{0u,1u,2u}){
-        auto f=fixture(kind);auto c=math_routes(f.graph,f.outputs,o);
+        auto f=fixture(kind);auto c=manti::runtime100::math_routes(f.graph,f.outputs,o);
         MathCandidate classic{"classic_gmp_formula",[kind](){return [kind](const Rows& r){return formula(kind,r);};}};
         std::vector<MathCandidate> baseline{classic,runtime94::candidate(classic,{2,256}),runtime94::candidate(classic,{4,256})};
         MathCandidate raw{"classic_raw_gmp_formula",[kind](){return [kind](const Rows& r){return manti::runtime100::classic::raw_formula(kind,r);};}};
@@ -51,7 +51,7 @@ int main(){
     for(unsigned profile:{0u,1u,2u}){
         std::vector<Geometry> train,hold;
         for(unsigned k=0;k<4;++k){Geometry rows(16384);for(std::size_t i=0;i<rows.size();++i)for(auto& p:rows[i])for(auto& v:p)v=(profile==2||(profile==1&&i%8==0))?static_cast<I>(rng()):I(rng()%2001)-1000;(k<2?train:hold).push_back(std::move(rows));}
-        auto c=geometry_routes();
+        auto c=manti::runtime100::geometry_routes();
         GeometryCandidate boost{"classic_boost256",[](){return [](const Geometry& rows){Signs out;out.reserve(rows.size());using W=boost::multiprecision::int256_t;
             for(auto& a:rows){std::array<geometry71::P3<W>,4> p;for(unsigned i=0;i<4;++i)for(unsigned j=0;j<3;++j)p[i][j]=a[i][j];out.push_back(geometry71::sign(geometry71::det3(p[0],p[1],p[2],p[3])));}return out;};}};
         std::vector<GeometryCandidate> baseline{boost};
@@ -59,7 +59,7 @@ int main(){
         measure(profile==0?"geometry_small":profile==1?"geometry_mixed":"geometry_full",16384,baseline,c,c.front().factory,train,hold);
     }
     for(I s:{1,4,16,32,128}){
-        auto c=contact_routes(o);std::vector<Contact> train,hold;
+        auto c=manti::runtime100::contact_routes(o);std::vector<Contact> train,hold;
         for(unsigned k=0;k<4;++k)(k<2?train:hold).push_back(scene(4096,s,rng));
         std::vector<ContactCandidate> baseline{
           {"classic_all_pairs",[](){return [](const Contact& c){return cuda58::cpu_reference(c.points,c.radius);};}},
