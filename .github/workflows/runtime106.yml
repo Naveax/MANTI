@@ -1,0 +1,37 @@
+name: MANTI V106 independent blind holdout
+on:
+  pull_request:
+    paths: ['backends/runtime/v106/**', 'backends/runtime/v100/**', 'backends/runtime/v95/**', 'backends/runtime/v75/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v74/**', '.github/workflows/runtime106.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev python3
+      - run: cmake -S backends/runtime/v106 -B build-v106 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v106 --parallel 2
+      - run: ctest --test-dir build-v106 --output-on-failure
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v106/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v106/bench106 | tee evidence/raw.csv
+          python3 backends/runtime/v106/evidence.py evidence/raw.csv > evidence/audited.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v106-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error

@@ -12,3 +12,7 @@ add_executable(bench106 benchmark.cpp)
 target_link_libraries(bench106 PRIVATE manti_dag84 Threads::Threads)
 enable_testing()
 add_test(NAME v106_exact_catalog COMMAND test106)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME v106_evidence_audit COMMAND "${Python3_EXECUTABLE}" -m unittest -v test_evidence.py)
+set_tests_properties(v106_evidence_audit PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")

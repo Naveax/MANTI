@@ -1,4 +1,5 @@
 #include "measurement.hpp"
+#include "../../dag/v102/candidate.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 using namespace manti::runtime100;
 using namespace manti;
@@ -6,6 +7,7 @@ int main(){
     std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);std::mt19937_64 rng(1060106);Options o;o.workers=4;o.min_rows=256;
     for(unsigned kind=0;kind<3;++kind)for(unsigned mix:{0u,1u,2u}){
         auto f=fixture(kind);auto c=manti::runtime100::math_routes(f.graph,f.outputs,o);
+        manti::dag102::append(c,f.graph,f.outputs);
         MathCandidate classic{"classic_gmp_formula",[kind](){return [kind](const Rows& r){return formula(kind,r);};}};
         std::vector<MathCandidate> baseline{classic,runtime94::candidate(classic,{2,256}),runtime94::candidate(classic,{4,256})};
         MathCandidate raw{"classic_raw_gmp_formula",[kind](){return [kind](const Rows& r){return manti::runtime100::classic::raw_formula(kind,r);};}};
