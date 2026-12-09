@@ -1,7 +1,7 @@
-#include "../v106/measurement.hpp"
+#include "measurement.hpp"
 #include "catalog.hpp"
 #include <sstream>
-using namespace manti::runtime106;
+using namespace manti::runtime114;
 void ck(bool v){if(!v)throw std::runtime_error("V114 evidence contract");}
 int main(){
     Decision d;d.winner="fast_train";d.selected="reference";
@@ -27,6 +27,14 @@ int main(){
     unsigned raw=0;std::istringstream stream(line);std::string item;
     while(std::getline(stream,item))if(item.rfind("RAW,",0)==0)++raw;
     ck(raw==72);
+    // Zero horizon forces both families to the frozen baseline even if
+    // the modern catalog excludes it. A foreign candidate must not execute.
+    std::vector<Candidate<int,int>> foreign{{"foreign",[&](){++alt;return [](const int& x){return x+1;};}}};
+    log.str("");log.clear();old=std::cout.rdbuf(log.rdbuf());
+    try{measure("anchor",1,routes,foreign,oracle,{1,2},{3,4},{5,6,7,8},{0,3,.05,.1});}
+    catch(...){std::cout.rdbuf(old);throw;}std::cout.rdbuf(old);
+    ck(alt==0&&log.str().find("DECISION,anchor,1,manti,reference,reference,0,0,0")!=std::string::npos);
+
     // Verify all catalog candidates preserve exact outputs and unique identities.
     manti::runtime100::Options options;options.workers=4;options.min_rows=1;
     std::mt19937_64 rng(1060207);

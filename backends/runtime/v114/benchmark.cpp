@@ -1,10 +1,10 @@
-#include "../v106/measurement.hpp"
+#include "measurement.hpp"
 #include "catalog.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 using namespace manti::runtime100;
 using namespace manti;
 int main(){
-    std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);std::mt19937_64 rng(1140106);Options o;o.workers=4;o.min_rows=256;
+    std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);std::mt19937_64 rng(1140206);Options o;o.workers=4;o.min_rows=256;
     for(unsigned kind=0;kind<3;++kind)for(unsigned mix:{0u,1u,2u}){
         auto f=fixture(kind);auto c=manti::runtime114::math_catalog(f.graph,f.outputs,o);
         MathCandidate classic{"classic_gmp_formula",[kind](){return [kind](const Rows& r){return formula(kind,r);};}};
@@ -14,7 +14,7 @@ int main(){
         manti::runtime114::add_previous(baseline,manti::runtime106::math_catalog(f.graph,f.outputs,o));
         ::manti::runtime75::Factory<Rows,Rows> oracle=[f](){return [f](const Rows& r){return reference(f,r);};};
         std::vector<Rows> train,validation,blind;for(unsigned k=0;k<8;++k)(k<2?train:k<4?validation:blind).push_back(input(kind,4096,mix,rng));
-        manti::runtime106::measure("math_"+std::to_string(kind)+"_"+std::to_string(mix),4096,baseline,c,oracle,train,validation,blind);
+        manti::runtime114::measure("math_"+std::to_string(kind)+"_"+std::to_string(mix),4096,baseline,c,oracle,train,validation,blind);
     }
     for(unsigned profile:{0u,1u,2u,3u,4u}){
         std::vector<Geometry> train,validation,blind;
@@ -28,7 +28,7 @@ int main(){
             for(auto& a:rows){auto x=a;for(auto& p:x)for(unsigned j=0;j<3;++j)p[j]-=a[0][j];
                 const geometry71::P3<I> zero{};out.push_back(geometry71::sign(geometry71::det3(zero,x[1],x[2],x[3])));}return out;};}});
         manti::runtime114::add_previous(baseline,manti::runtime100::geometry_routes());
-        manti::runtime106::measure(profile==0?"geometry_small":profile==1?"geometry_mixed":profile==2?"geometry_full":profile==3?"geometry_degenerate":"geometry_translated",16384,baseline,c,c.front().factory,train,validation,blind);
+        manti::runtime114::measure(profile==0?"geometry_small":profile==1?"geometry_mixed":profile==2?"geometry_full":profile==3?"geometry_degenerate":"geometry_translated",16384,baseline,c,c.front().factory,train,validation,blind);
     }
     for(I s:{1,4,16,32,128,256}){
         auto c=manti::runtime114::contact_catalog(o);std::vector<Contact> train,validation,blind;
@@ -46,7 +46,7 @@ int main(){
         baseline.push_back({"classic_hash_grid_4",[](){return [](const Contact& c){return classic::hash_grid(c,4);};}});
         baseline.push_back({"control_moment_or_grid",[](){return [](const Contact& c){return classic::moment_or_grid(c);};}});
         manti::runtime114::add_previous(baseline,manti::runtime106::contact_catalog(o));
-        manti::runtime106::measure(s==256?"physics_repeated":"physics_"+std::to_string(s),4096,baseline,c,baseline.front().factory,train,validation,blind);
+        manti::runtime114::measure(s==256?"physics_repeated":"physics_"+std::to_string(s),4096,baseline,c,baseline.front().factory,train,validation,blind);
     }
     std::cout<<"ALL_PARITY_PASS\n";
 }
