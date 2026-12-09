@@ -50,20 +50,37 @@ public:
     const auto& plan_stats()const noexcept{return plan_.stats();}
     // Explicitly release retained peak limb capacity between workloads.
     void release_workspace(){std::vector<Q> fresh(plan_.stats().slots);slots_.swap(fresh);}
-    Result evaluate(const Rows& rows){
-        for(auto& row:rows)if(row.size()!=inputs().size())throw std::invalid_argument("input count");
-        Result r;r.stats.slots=slots_.size();r.outputs.reserve(rows.size());
-        for(auto& row:rows){
+private:
+    template<class Emit> Stats execute(const Rows& rows,std::size_t lo,std::size_t hi,Emit emit){
+        if(lo>hi||hi>rows.size())throw std::out_of_range("row range");
+        for(auto i=lo;i<hi;++i)if(rows[i].size()!=inputs().size())throw std::invalid_argument("input count");
+        Stats s;s.slots=slots_.size();
+        for(auto row_index=lo;row_index<hi;++row_index){
+            const auto& row=rows[row_index];
             for(auto& n:plan_.instructions()){
                 auto dst=slots_[n.dst].get_mpq_t();
                 if(n.op==Op::input)assign(dst,row[n.a].get_mpq_t());
                 else if(n.op==Op::constant)mpq_set(dst,n.value.get_mpq_t());
-                else operate(n.op,dst,slots_[n.a].get_mpq_t(),slots_[n.b].get_mpq_t(),r.stats);
+                else operate(n.op,dst,slots_[n.a].get_mpq_t(),slots_[n.b].get_mpq_t(),s);
             }
             std::vector<Q> out;out.reserve(plan_.output_slots().size());
             for(auto i:plan_.output_slots())out.push_back(slots_[i]);
-            r.outputs.push_back(std::move(out));++r.stats.rows;
-        }return r;
+
+            emit(row_index,std::move(out));++s.rows;
+        }return s;
+    }
+public:
+    Result evaluate(const Rows& rows){
+        Result result;result.outputs.reserve(rows.size());
+        result.stats=execute(rows,0,rows.size(),[&](std::size_t,std::vector<Q>&& row){result.outputs.push_back(std::move(row));});
+        return result;
+    }
+    // The caller must provide a separate pre-sized output batch and exclusive
+    // ownership of [lo,hi). On failure that range may be partially written.
+    // A transactional caller publishes results only after all workers succeed.
+    Stats evaluate_into(const Rows& rows,std::size_t lo,std::size_t hi,Rows& dst){
+        if(&rows==&dst||dst.size()!=rows.size())throw std::invalid_argument("output storage");
+        return execute(rows,lo,hi,[&](std::size_t i,std::vector<Q>&& row){dst[i]=std::move(row);});
     }
 };
 }
