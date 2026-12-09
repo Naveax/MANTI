@@ -1,7 +1,7 @@
 name: MANTI V95 integrated CPU market validation
 on:
   pull_request:
-    paths: ['backends/runtime/v95/**', 'backends/runtime/v94/**', 'backends/dag/v84/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/geometry/v89/**', 'backends/physics/v92/**', 'backends/physics/v93/**', '.github/workflows/runtime95.yml']
+    paths: ['backends/runtime/v95/**', 'backends/runtime/v94/**', 'backends/dag/v84/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/dag/v96/**', 'backends/geometry/v89/**', 'backends/physics/v92/**', 'backends/physics/v93/**', '.github/workflows/runtime95.yml']
 permissions:
   contents: read
 jobs:

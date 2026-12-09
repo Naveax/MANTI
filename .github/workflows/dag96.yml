@@ -1,0 +1,20 @@
+name: MANTI V96 exact polynomial reduction
+on:
+  pull_request:
+    paths: ['backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag96.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v96 -B build-v96 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v96 --parallel 2
+      - run: ctest --test-dir build-v96 -V
