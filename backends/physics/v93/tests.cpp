@@ -27,8 +27,10 @@ int main(){
     for(I s:{1,4,32,128}){Points p;for(I i=0;i<512;++i)p.push_back({(i%8)*s,((i/8)%8)*s,(i/64)*s});test(p,64);}
     test({{0,0,0},{64,0,0},{63,0,0},{-64,0,0},{-63,0,0},{0,0,0}},64);
     test({{-(I(1)<<40),0,0},{I(1)<<40,0,0},{(I(1)<<40)-1,0,0}},64);
-    test({{0,0,0},{(I(1)<<20)-1,0,0}},I(1)<<20);
+    test({{0,0,0}},I(1)<<20);
+    test({{0,0,0},{(I(1)<<19)-1,0,0}},I(1)<<19);
     for(auto mode:modes){
+        try{compute({{0,0,0},{(I(1)<<20)-1,0,0}},I(1)<<20,Route::sweep,mode);throw std::logic_error("force bound accepted");}catch(const std::range_error&){++rejects;}
         try{compute({{0,0,0}},0,Route::sweep,mode);throw std::logic_error("radius accepted");}catch(const std::invalid_argument&){++rejects;}
         try{compute({{(I(1)<<40)+1,0,0}},64,Route::all_pairs,mode);throw std::logic_error("coordinate accepted");}catch(const std::range_error&){++rejects;}
     }
