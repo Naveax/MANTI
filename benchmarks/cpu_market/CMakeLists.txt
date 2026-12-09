@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.18)
+project(MANTI_CPU_MARKET LANGUAGES CXX)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(MANTI_CUDA_ENABLE OFF CACHE BOOL "" FORCE)
+add_subdirectory(../../backends/dag/v84 v84)
+add_executable(cpu_market benchmark.cpp)
+target_link_libraries(cpu_market PRIVATE manti_dag84)
+target_compile_features(cpu_market PRIVATE cxx_std_17)
