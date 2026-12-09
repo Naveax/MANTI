@@ -1,0 +1,32 @@
+name: MANTI V78 native kernel generation
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v78/**', 'backends/dag/v66/**', 'backends/dag/v70/**', '.github/workflows/dag78.yml']
+  pull_request:
+    paths: ['backends/dag/v78/**', 'backends/dag/v66/**', 'backends/dag/v70/**', '.github/workflows/dag78.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag78-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v78 -B build-v78 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v78 --parallel 2
+      - run: ctest --test-dir build-v78 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v78/bench78 | tee v78-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v78-raw
+          path: v78-raw.csv
