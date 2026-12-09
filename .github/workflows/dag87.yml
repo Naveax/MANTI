@@ -1,0 +1,43 @@
+name: MANTI V87 hardware-aware generated CUDA DAG
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v87/**', 'backends/dag/v86/**', 'backends/dag/v82/**', 'backends/dag/v80/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag87.yml']
+  pull_request:
+    paths: ['backends/dag/v82/**', 'backends/dag/v80/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag87.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag87-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v87 -B build-v87 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v87 --parallel 2
+      - run: ctest --test-dir build-v87 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v87/dag87_test benchmark | tee v87-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v87-raw
+          path: v87-raw.csv
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: nvcc --version
+      - run: cmake -S backends/dag/v87 -B build-v87 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v87 --parallel 2
+      - run: ctest --test-dir build-v87 -V
