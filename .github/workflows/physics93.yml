@@ -1,0 +1,28 @@
+name: MANTI V93 SIMD SoA contact
+on:
+  pull_request:
+    paths: ['backends/physics/v93/**', 'backends/physics/v92/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/physics93.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: cmake -S backends/physics/v93 -B build-v93 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v93 --parallel 2
+      - run: ctest --test-dir build-v93 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v93/bench93 | tee v93-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v93-${{ matrix.compiler }}
+          path: v93-raw.csv
