@@ -1,5 +1,6 @@
 #pragma once
 #include "../../physics/v111/session.hpp"
+#include "../../physics/v115/session.hpp"
 #include "../../physics/v110/contact.hpp"
 #include "../../physics/v99/contact.hpp"
 #include <functional>
@@ -54,6 +55,8 @@ inline std::vector<Route> routes(){
         {"v105_full",[](){return [](const Frame& f){return physics105::compute(f.points,f.radius).force;};}},
         {"v110_full",[](){return [](const Frame& f){return physics110::compute(f.points,f.radius).force;};}},
         {"v111_delta",[](){auto s=std::make_shared<physics111::Session>();return [s](const Frame& f){return s->update(f.points,f.radius,physics111::Mode::delta).force;};}},
+        {"v115_indexed",[](){auto s=std::make_shared<physics115::Session>();return [s](const Frame& f){return s->update(f.points,f.radius,physics115::Mode::indexed).force;};}},
+        {"v115_adaptive",[](){auto s=std::make_shared<physics115::Session>();return [s](const Frame& f){return s->update(f.points,f.radius).force;};}},
         {"v111_adaptive",[](){auto s=std::make_shared<physics111::Session>();return [s](const Frame& f){return s->update(f.points,f.radius).force;};}}
     };
 }

@@ -13,3 +13,6 @@ target_link_libraries(test118 PRIVATE runtime118)
 add_test(NAME exact_stateful_portfolio COMMAND test118)
 add_executable(bench118 benchmark.cpp)
 target_link_libraries(bench118 PRIVATE runtime118)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME trajectory_evidence_audit COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_audit.py")

@@ -6,11 +6,11 @@
 #include <numeric>
 using namespace manti::runtime118;using Clock=std::chrono::steady_clock;
 int main(){
-    std::mt19937_64 data(1180102),order_rng(1180103);
+    std::mt19937_64 data(1180202),order_rng(1180203);
     std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
     std::cout<<"n,spacing,dirty,route,rep,cold_ns,warm_ns,total_ns\n";
     auto all=routes();
-    for(unsigned n:{512u,2048u})for(I spacing:{4,128})for(unsigned dirty:{1u,8u,64u}){
+    for(unsigned n:{512u,2048u})for(I spacing:{4,16,64,128})for(unsigned dirty:{1u,8u,64u}){
         // Independent trajectories, never replay the same input into retained
         // state. Each timed trial starts a fresh route and includes frame zero.
         for(unsigned rep=0;rep<9;++rep){

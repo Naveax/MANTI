@@ -7,6 +7,7 @@ void ck(bool b){if(!b)throw std::runtime_error("V118 stateful parity");}
 int main(){
     std::mt19937_64 rng(1180101);std::size_t checks=0,rejects=0;
     std::set<std::string> ids;for(auto& route:routes())ck(ids.insert(route.id).second);
+    ck(ids.size()==8&&ids.count("v115_indexed")&&ids.count("v115_adaptive"));
     for(unsigned n:{0u,1u,17u,257u}){
         Frame f{Points(n),64};for(auto& p:f.points)p={I(rng()%256)-128,I(rng()%256)-128,I(rng()%256)-128};
         std::vector<Call> calls;for(auto& route:routes())calls.push_back(route.factory());
