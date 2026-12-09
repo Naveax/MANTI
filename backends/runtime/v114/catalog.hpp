@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 #include "../v106/catalog.hpp"
 #include "../v107/session.hpp"
 #include "../../geometry/v108/packed.hpp"

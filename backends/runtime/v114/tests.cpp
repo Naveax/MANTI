@@ -2,9 +2,7 @@
 #include "catalog.hpp"
 #include <sstream>
 using namespace manti::runtime106;
-using manti::runtime114::math_catalog;
-using manti::runtime114::contact_catalog;
-void ck(bool v){if(!v)throw std::runtime_error("V106 evidence contract");}
+void ck(bool v){if(!v)throw std::runtime_error("V114 evidence contract");}
 int main(){
     Decision d;d.winner="fast_train";d.selected="reference";
     ck(selected_index(d,{"reference","fast_train"})==0);
@@ -37,7 +35,7 @@ int main(){
     auto expected=manti::runtime100::reference(f,rows);
     std::set<std::string> ids;
     bool pool=false,range=false,borrow=false,live=false;
-    for(auto& c:math_catalog(f.graph,f.outputs,options)){
+    for(auto& c:manti::runtime114::math_catalog(f.graph,f.outputs,options)){
         ck(ids.insert(c.id).second);auto session=c.factory();ck(session(rows)==expected);ck(session(rows)==expected);
         pool=pool||c.id.rfind("v103/",0)==0;range=range||c.id.rfind("v104/",0)==0;
         borrow=borrow||c.id.rfind("v107/",0)==0;live=live||c.id.rfind("v109/",0)==0;
@@ -46,7 +44,7 @@ int main(){
     auto scene=manti::runtime100::scene(33,16,rng);
     auto force=manti::cuda58::cpu_reference(scene.points,scene.radius);
     ids.clear();bool fused=false,grouped=false;
-    for(auto& c:contact_catalog(options)){
+    for(auto& c:manti::runtime114::contact_catalog(options)){
         ck(ids.insert(c.id).second);auto session=c.factory();ck(session(scene)==force);ck(session(scene)==force);
         fused=fused||c.id.rfind("v105/",0)==0;grouped=grouped||c.id.rfind("v110/",0)==0;
     }
