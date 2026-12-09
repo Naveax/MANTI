@@ -1,0 +1,36 @@
+name: MANTI V115 indexed incremental contact
+on:
+  pull_request:
+    paths: ['backends/physics/v115/**', 'backends/physics/v111/**', 'backends/physics/v105/**', 'backends/physics/v99/**', 'backends/physics/v92/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/physics115.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: cmake -S backends/physics/v115 -B build-v115 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v115 --parallel 2
+      - run: ctest --test-dir build-v115 -V --output-on-failure
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v115/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v115/bench115 | tee evidence/raw.csv
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v115-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
