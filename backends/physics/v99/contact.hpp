@@ -29,7 +29,7 @@ class Tree{
         if(n.compact&&hi-lo>=o_.min_aggregate)
             for(auto i=lo;i<hi;++i)n.moment.add(p_[ids_[i]],n.box.lo);
         if(hi-lo>o_.leaf){
-            auto axis=physics92::sweep_axis(n.box),mid=lo+(hi-lo)/2;
+            auto axis=physics92::sweep_axis(n.box);auto mid=lo+(hi-lo)/2;
             std::nth_element(ids_.begin()+lo,ids_.begin()+mid,ids_.begin()+hi,[&](auto i,auto j){
                 auto a=physics92::axis(p_[i],axis),b=physics92::axis(p_[j],axis);return a<b||(a==b&&i<j);});
             n.left=build(lo,mid);n.right=build(mid,hi);
@@ -64,9 +64,10 @@ class Tree{
 public:
     Tree(const Points& p,I r,Options o):p_(p),r_(r),o_(o){
         if(!o.leaf||o.leaf>256||o.min_aggregate<2||o.min_aggregate>256)throw std::invalid_argument("tree options");
-        cuda58::validate(p,r);
     }
     Result run(){
+        cuda58::validate(p_,r_);
+        if(p_.size()>UINT32_MAX)throw std::range_error("pair accounting");
         result_={};result_.force.resize(p_.size());
         if(p_.empty())return std::move(result_);
         // Existing full-scene O(N) shortcut, bypass tree construction.
@@ -75,8 +76,6 @@ public:
             auto v=physics92::aggregate(p_,r_);result_.force=std::move(v.force);
             result_.stats.aggregated_pairs=v.stats.aggregated_pairs;result_.stats.moment_evaluations=v.stats.moment_evaluations;return std::move(result_);
         }
-        // Telemetry uses uint64 pair accounting. Reject impossible-to-count sizes.
-        if(p_.size()>UINT32_MAX)throw std::range_error("pair accounting");
         nodes_.clear();ids_.resize(p_.size());std::iota(ids_.begin(),ids_.end(),0);
         build(0,p_.size());result_.stats.nodes=nodes_.size();visit(0,0);
         if(result_.stats.explicit_pairs+result_.stats.aggregated_pairs+result_.stats.pruned_pairs!=pair_count(p_.size()))throw std::logic_error("pair partition");
