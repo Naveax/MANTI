@@ -1,0 +1,28 @@
+name: MANTI V90 native rational arithmetic
+on:
+  pull_request:
+    paths: ['backends/dag/v90/**', 'backends/dag/v66/**', 'backends/dag/v68/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v81/**', '.github/workflows/dag90.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev clang
+      - run: cmake -S backends/dag/v90 -B build-v90 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v90 --parallel 2
+      - run: ctest --test-dir build-v90 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v90/bench90 | tee v90-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v90-${{ matrix.compiler }}
+          path: v90-raw.csv
