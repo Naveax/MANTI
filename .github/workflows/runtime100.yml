@@ -1,0 +1,30 @@
+name: MANTI V100 strengthened independent CPU holdout
+on:
+  pull_request:
+    paths: ['backends/runtime/v100/**', 'backends/runtime/v95/**', 'backends/dag/v96/**', 'backends/dag/v97/**', 'backends/geometry/v98/**', 'backends/physics/v99/**', 'backends/runtime/v94/**', 'backends/dag/v84/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/dag/v96/**', 'backends/dag/v97/**', 'backends/geometry/v89/**', 'backends/physics/v92/**', 'backends/physics/v93/**', '.github/workflows/runtime100.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev
+      - run: lscpu
+      - run: cmake -S backends/runtime/v100 -B build-v100 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v100 --parallel 2
+      - run: ctest --test-dir build-v100 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v100/bench100 | tee v100-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v100-${{ matrix.compiler }}
+          path: v100-raw.csv
