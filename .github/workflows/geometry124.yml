@@ -1,0 +1,36 @@
+name: MANTI V124 compact AVX2 prepared triangle
+on:
+  pull_request:
+    paths: ['backends/geometry/v124/**', 'backends/geometry/v117/**', 'backends/geometry/v113/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry124.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev
+      - run: cmake -S backends/geometry/v124 -B build-v124 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v124 --parallel 2
+      - run: ctest --test-dir build-v124 -V --output-on-failure
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v124/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v124/bench124 | tee evidence/raw.csv
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v124-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
