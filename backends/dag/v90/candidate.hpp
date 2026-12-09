@@ -1,5 +1,6 @@
 #pragma once
 #include "rational.hpp"
+#include <memory>
 #include "../../runtime/v75/calibration.hpp"
 namespace manti::dag90 {
 using Candidate=runtime75::Candidate<Rows,Rows>;
