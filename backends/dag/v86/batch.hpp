@@ -22,6 +22,7 @@ public:
     explicit Batch(unsigned id,Options o={});
     Batch(const Batch&)=delete;Batch& operator=(const Batch&)=delete;
     const std::vector<Id>& inputs()const noexcept{return fallback_.inputs();}
+    bool workspace_allocated()const noexcept{return bool(workspace_);}
     std::size_t capacity_rows()const noexcept{return capacity_;}
     Result evaluate(const Rows&);
 };
