@@ -1,0 +1,37 @@
+name: MANTI V131 vectorized query packing
+on:
+  pull_request:
+    paths: ['backends/geometry/v131/**', 'backends/geometry/v129/**', 'backends/geometry/v127/**', 'backends/geometry/v126/**', 'backends/geometry/v124/**', 'backends/geometry/v123/**', 'backends/geometry/v125/**', 'backends/geometry/v117/**', 'backends/geometry/v113/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry131.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev python3
+      - run: cmake -S backends/geometry/v131 -B build-v131 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v131 --parallel 2
+      - run: ctest --test-dir build-v131 -V --output-on-failure
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v131/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v131/bench131 | tee evidence/raw.csv
+          python3 backends/geometry/v131/audit.py evidence/raw.csv > evidence/audited.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v131-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
