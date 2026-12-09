@@ -1,0 +1,28 @@
+name: MANTI V91 fixed integer arithmetic
+on:
+  pull_request:
+    paths: ['backends/dag/v91/**', 'backends/dag/v66/**', 'backends/dag/v69/**', 'backends/dag/v68/**', 'backends/dag/v77/**', '.github/workflows/dag91.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev clang
+      - run: cmake -S backends/dag/v91 -B build-v91 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v91 --parallel 2
+      - run: ctest --test-dir build-v91 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v91/bench91 | tee v91-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v91-${{ matrix.compiler }}
+          path: v91-raw.csv
