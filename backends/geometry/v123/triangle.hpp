@@ -9,7 +9,8 @@ using U=std::uint64_t;
 enum class Tier{degenerate,native64,native128,sign_only};
 // Called only after a proof of the triangle span. AABB filtering precedes
 // query subtraction; four products bound each inward edge expression.
-template<class T> class Native{
+class Prepared{
+    template<class T> class Native{
     Point base_,lo_,hi_;std::array<geometry117::Edge<T>,3> edges_;
 public:
     Native(const Triangle& t,Point lo,Point hi,int orientation):base_(t[0]),lo_(lo),hi_(hi),
@@ -27,7 +28,6 @@ public:
         }return out;
     }
 };
-class Prepared{
     using Small=Native<I>;
 #if defined(__SIZEOF_INT128__)
     using Medium=Native<__int128>;
