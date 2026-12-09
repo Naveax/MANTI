@@ -1,0 +1,43 @@
+name: MANTI V85 dynamic CPU GPU dispatch
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/**', 'backends/dag/v80/**', 'backends/dag/v81/**', 'backends/dag/v74/**', 'backends/dag/v68/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag85.yml']
+  pull_request:
+    paths: ['backends/dag/**', 'backends/dag/v80/**', 'backends/dag/v81/**', 'backends/dag/v74/**', 'backends/dag/v68/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag85.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag85-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v85 -B build-v85 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v85 --parallel 2
+      - run: ctest --test-dir build-v85 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v85/dag85_test benchmark | tee v85-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v85-raw
+          path: v85-raw.csv
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: nvcc --version
+      - run: cmake -S backends/dag/v85 -B build-v85 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v85 --parallel 2
+      - run: ctest --test-dir build-v85 -V

@@ -1,0 +1,43 @@
+name: MANTI V82 generated CUDA DAG
+on:
+  push:
+    branches: [main]
+    paths: ['backends/dag/v82/**', 'backends/dag/v80/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag82.yml']
+  pull_request:
+    paths: ['backends/dag/v82/**', 'backends/dag/v80/**', 'backends/dag/v69/**', 'backends/dag/v77/**', 'backends/dag/v73/**', 'backends/runtime/v75/calibration.hpp', 'backends/dag/v74/policy.hpp', 'backends/dag/v70/**', 'backends/dag/v66/**', 'backends/cuda/v58/**', '.github/workflows/dag82.yml']
+permissions:
+  contents: read
+concurrency:
+  group: manti-dag82-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - run: cmake -S backends/dag/v82 -B build-v82 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v82 --parallel 2
+      - run: ctest --test-dir build-v82 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v82/bench82 | tee v82-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v82-raw
+          path: v82-raw.csv
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y cmake g++ libgmp-dev
+      - run: nvcc --version
+      - run: cmake -S backends/dag/v82 -B build-v82 -DMANTI_CUDA_ENABLE=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-v82 --parallel 2
+      - run: ctest --test-dir build-v82 -V
