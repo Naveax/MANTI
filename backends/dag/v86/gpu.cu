@@ -1,5 +1,6 @@
 #include "batch.hpp"
 #include "generated.hpp"
+#include "../v87/launch_policy.hpp"
 #include <cuda_runtime.h>
 #include <string>
 namespace manti::dag86::detail {
@@ -18,19 +19,28 @@ template<unsigned K> __global__ void execute(const I* input,std::size_t n,unsign
     if(i<n&&valid[i])valid[i]=generated82::Kernel<K>::run(input,n,i,output);
 }
 template<unsigned K> void launch(unsigned blocks,unsigned threads,const I* input,std::size_t n,unsigned char* valid,I* output){execute<K><<<blocks,threads>>>(input,n,valid,output);}
+template<unsigned K> unsigned occupancy(){
+ int min_grid=0,block=0;
+ if(cudaOccupancyMaxPotentialBlockSize(&min_grid,&block,execute<K>,0,0)!=cudaSuccess)return 0;
+ return block>0?static_cast<unsigned>(block):0;
+}
+unsigned suggested(unsigned id){
+ switch(id){case 0:return occupancy<0>();case 1:return occupancy<1>();case 2:return occupancy<2>();case 3:return occupancy<3>();case 4:return occupancy<4>();default:throw std::invalid_argument("kernel identity");}
+}
 }
 class GPU final:public Workspace {
- unsigned id_;std::size_t inputs_,outputs_,capacity_;int device_=-1;cudaDeviceProp prop_{};
+ unsigned id_;std::size_t inputs_,outputs_,capacity_;int device_=-1;cudaDeviceProp prop_{};unsigned threads_=128;
  Buffer<I> input_,result_;Buffer<unsigned char> valid_;
 public:
- GPU(unsigned id,std::size_t inputs,std::size_t outputs,std::size_t cap):id_(id),inputs_(inputs),outputs_(outputs),capacity_(cap),input_(cap*inputs),result_(cap*outputs),valid_(cap){
+ GPU(unsigned id,std::size_t inputs,std::size_t outputs,std::size_t cap,unsigned requested):id_(id),inputs_(inputs),outputs_(outputs),capacity_(cap),input_(cap*inputs),result_(cap*outputs),valid_(cap){
   check(cudaGetDevice(&device_),"device");check(cudaGetDeviceProperties(&prop_,device_),"properties");
-  if(!cap||(cap-1)/128+1>static_cast<std::size_t>(prop_.maxGridSize[0])||prop_.maxThreadsPerBlock<128)throw std::range_error("launch dimensions");
+  threads_=dag87::select(requested,requested?0:suggested(id),{static_cast<unsigned>(prop_.warpSize),static_cast<unsigned>(prop_.maxThreadsPerBlock),static_cast<std::size_t>(prop_.maxGridSize[0])},cap);
  }
+ unsigned block_threads()const noexcept override{return threads_;}
  NativeResult run(const std::vector<I>& in,const std::vector<unsigned char>& flags) override {
     int d=-1;check(cudaGetDevice(&d),"device");if(d!=device_)throw std::logic_error("device changed");
     auto n=flags.size();if(!n||n>capacity_||in.size()!=n*inputs_)throw std::invalid_argument("chunk shape");
-    constexpr unsigned threads=128;auto b=static_cast<unsigned>((n-1)/threads+1);
+    const unsigned threads=threads_;auto b=static_cast<unsigned>((n-1)/threads+1);
     NativeResult out;out.valid=flags;out.values.resize(n*outputs_);
     if(!in.empty())check(cudaMemcpy(input_.get(),in.data(),in.size()*sizeof(I),cudaMemcpyHostToDevice),"input");
     check(cudaMemcpy(valid_.get(),flags.data(),n,cudaMemcpyHostToDevice),"flags");
@@ -48,5 +58,5 @@ public:
     check(cudaMemcpy(out.values.data(),result_.get(),out.values.size()*sizeof(I),cudaMemcpyDeviceToHost),"output");return out;
  }
 };
-std::unique_ptr<Workspace> make_gpu(unsigned id,std::size_t inputs,std::size_t outputs,std::size_t capacity){return std::make_unique<GPU>(id,inputs,outputs,capacity);}
+std::unique_ptr<Workspace> make_gpu(unsigned id,std::size_t inputs,std::size_t outputs,std::size_t capacity,unsigned threads){return std::make_unique<GPU>(id,inputs,outputs,capacity,threads);}
 }
