@@ -1,0 +1,42 @@
+name: MANTI V107 persistent borrowed CPU
+on:
+  pull_request:
+    paths: ['backends/runtime/v107/**', 'backends/runtime/v103/**', 'backends/runtime/v104/**', 'backends/runtime/v94/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/dag/v97/**', '.github/workflows/runtime107.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {compiler: g++, sanitizer: none}
+          - {compiler: clang++, sanitizer: none}
+          - {compiler: g++, sanitizer: address}
+          - {compiler: clang++, sanitizer: address}
+          - {compiler: g++, sanitizer: thread}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/runtime/v107 -B build-v107 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZER=${{ matrix.sanitizer }}
+      - run: cmake --build build-v107 --parallel 2
+      - run: ctest --test-dir build-v107 -V --output-on-failure
+        env:
+          TSAN_OPTIONS: halt_on_error=1:exitcode=66
+      - if: matrix.sanitizer == 'none'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v107/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v107/bench107 | tee evidence/raw.csv
+      - if: matrix.sanitizer == 'none' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v107-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
