@@ -1,0 +1,43 @@
+name: MANTI V103 persistent CPU worker pool
+on:
+  pull_request:
+    paths: ['backends/runtime/v103/**', 'backends/runtime/v94/**', 'backends/dag/v97/**', 'backends/physics/v92/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/runtime103.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/runtime/v103 -B build-v103 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v103 --parallel 2
+      - run: ctest --test-dir build-v103 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v103/bench103 | tee v103-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v103-${{ matrix.compiler }}
+          path: v103-raw.csv
+  thread_sanitizer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y g++ libgmp-dev
+      - name: Build dedicated TSan executable
+        run: cmake -S backends/runtime/v103 -B build-v103-tsan -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=OFF '-DCMAKE_CXX_FLAGS=-fsanitize=thread -fno-omit-frame-pointer -O1 -g' '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread'
+      - run: cmake --build build-v103-tsan --target test103 --parallel 2
+      - name: Run race detection
+        env:
+          TSAN_OPTIONS: halt_on_error=1:exitcode=66
+        run: ctest --test-dir build-v103-tsan -V --output-on-failure
