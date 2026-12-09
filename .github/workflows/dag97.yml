@@ -1,0 +1,28 @@
+name: MANTI V97 reusable GMP workspace
+on:
+  pull_request:
+    paths: ['backends/dag/v97/**', 'backends/dag/v66/**', 'backends/dag/v77/**', 'backends/dag/v91/**', '.github/workflows/dag97.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v97 -B build-v97 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v97 --parallel 2
+      - run: ctest --test-dir build-v97 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v97/bench97 | tee v97-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v97-${{ matrix.compiler }}
+          path: v97-raw.csv
