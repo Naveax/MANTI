@@ -1,5 +1,5 @@
 #pragma once
-#include "../v69/simd.hpp"
+#include "../v69/batch.hpp"
 #include <memory>
 namespace manti::dag88 {
 using dag66::Q;using dag66::Id;using dag66::Op;using dag66::Builder;using dag69::Rows;using dag69::I;

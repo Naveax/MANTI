@@ -9,13 +9,13 @@ int main(){
     auto p=Plan::compile(b,{a});ck(p&&p->stats().before==48&&p->stats().after==2&&p->form(0).bias==196605&&p->form(0).terms.at(0)==65536);
     std::mt19937_64 rng(880088);std::size_t checks=0;Stats s;
     auto compare=[&](const Builder& g,const std::vector<Id>& out,const Rows& rows){
-        auto p=Plan::compile(g,out);ck(bool(p));dag66::Engine ref(g,out);Rows expected;
+        auto p=Plan::compile(g,out);ck(bool(p));manti::dag66::Engine ref(g,out);Rows expected;
         for(auto& r:rows){ref.reset(r);expected.push_back(ref.outputs());}
         Stats st;ck(p->evaluate(rows,&st)==expected);checks+=rows.size()*out.size();s.native+=st.native;s.direct_gmp+=st.direct_gmp;s.general_gmp+=st.general_gmp;
     };
     mpz_class huge=1;huge<<=160;
     Rows rows;for(unsigned i=0;i<4096;++i){Q q(static_cast<long>(rng()%2001)-1000,1+rng()%11);if(i%8==0)q+=Q(huge);rows.push_back({q});}
-    rows.push_back({dag69::rational(INT64_MIN)});rows.push_back({dag69::rational(INT64_MAX)});
+    rows.push_back({manti::dag69::rational(INT64_MIN)});rows.push_back({manti::dag69::rational(INT64_MAX)});
     Q neg(1);mpz_set_si(mpq_numref(neg.get_mpq_t()),6);mpz_set_si(mpq_denref(neg.get_mpq_t()),-8);rows.push_back({neg});
     compare(b,{a},rows);
     for(unsigned graph=0;graph<64;++graph){
