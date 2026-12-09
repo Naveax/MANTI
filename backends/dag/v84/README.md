@@ -1,0 +1,1 @@
+V84 unified catalog: V79 graph variants, V77 liveness, V80 compact, V81 regional, V82 exact registered graph, V83 partition schedules. V78 remains excluded until accepted. Independent seeded holdout and GMP parity; physical GPU optional. No speed claim before CI. Calibration includes catalog setup cost.
