@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import statistics
 from pathlib import Path
 
 PROFILES = {f'math_{k}_{m}': 4096 for k in range(3) for m in range(3)}
@@ -26,8 +27,52 @@ def close(a, b):
     return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8)
 
 
+
+def calibration_decision(counts, samples, decision):
+    """Rebuild V75 training order and V74 acceptance from raw traces."""
+    winner, selected, accepted, calibration = decision
+    train_count, validation_count = counts
+    require(train_count > 0 and validation_count in (0, 2), 'calibration shape')
+    tables = {}
+    for phase, count in [('train', train_count), ('validation', validation_count)]:
+        entries = samples.get(phase, {})
+        require(set(entries) == set(range(count)), 'calibration route count')
+        ids, timings = [], []
+        for i in range(count):
+            route, reps = entries[i]
+            require(set(reps) == {0, 1, 2}, 'calibration repeat count')
+            cold = statistics.median(v[0] for v in reps.values())
+            warm = statistics.median(v[1] for v in reps.values())
+            p95 = max(v[1] for v in reps.values())
+            ids.append(route)
+            timings.append((cold, warm, p95))
+        require(len(ids) == len(set(ids)), 'duplicate calibration route')
+        tables[phase] = (ids, timings)
+    ids, timings = tables['train']
+    projected = lambda t: t[0] + 99999 * t[1]
+    costs = [projected(t) for t in timings]
+    require(all(math.isfinite(x) for x in costs), 'invalid projected cost')
+    index = min(range(len(ids)), key=costs.__getitem__)
+    require(ids[index] == winner, 'training winner mismatch')
+    baseline = ids[0]
+    valid_ids, valid = tables['validation']
+    if index == 0:
+        require(not valid_ids and not accepted and selected == baseline, 'baseline selection mismatch')
+    else:
+        require(valid_ids == [baseline, winner], 'validation route mismatch')
+        a, b = map(projected, valid)
+        saved = a - b
+        expected = (math.isfinite(a) and math.isfinite(b) and a > 0 and
+                    saved > calibration and saved / a >= .05 and
+                    valid[1][2] <= valid[0][2] * 1.10)
+        require(accepted == expected, 'acceptance policy mismatch')
+        require(selected == (winner if expected else baseline), 'selected route policy mismatch')
+    return {'baseline': baseline, 'train_routes': train_count,
+            'validation_routes': validation_count}
+
 def audit(lines):
     decisions, blind, raw, ratios = {}, {}, {}, {}
+    counts, calibration_samples = {}, {}
     markers = 0
     for row in csv.reader(lines):
         if not row:
@@ -37,8 +82,8 @@ def audit(lines):
             require(len(row) == 1, 'invalid parity marker')
             markers += 1
             continue
-        require(tag in ('DECISION', 'BLIND', 'RAW', 'RATIO'), 'unexpected record: ' + tag)
-        require(len(row) == {'DECISION': 9, 'BLIND': 9, 'RAW': 6, 'RATIO': 5}[tag], 'record length')
+        require(tag in ('DECISION', 'BLIND', 'RAW', 'RATIO', 'CALCOUNT', 'CAL'), 'unexpected record: ' + tag)
+        require(len(row) == {'DECISION': 9, 'BLIND': 9, 'RAW': 6, 'RATIO': 5, 'CALCOUNT': 6, 'CAL': 10}[tag], 'record length')
         profile = row[1]
         require(profile in PROFILES and int(row[2]) == PROFILES[profile], 'profile/size mismatch')
         if tag == 'RATIO':
@@ -48,7 +93,17 @@ def audit(lines):
         family = row[3]
         require(family in FAMILIES, 'unknown family')
         key = (profile, family)
-        if tag == 'DECISION':
+        if tag == 'CALCOUNT':
+            require(key not in counts, 'duplicate calibration count')
+            counts[key] = (int(row[4]), int(row[5]))
+        elif tag == 'CAL':
+            phase, index, route, rep = row[4], int(row[5]), row[6], int(row[7])
+            require(phase in ('train', 'validation') and index >= 0 and route and 0 <= rep < 3, 'calibration identity')
+            entries = calibration_samples.setdefault(key, {}).setdefault(phase, {})
+            known, reps = entries.setdefault(index, (route, {}))
+            require(known == route and rep not in reps, 'duplicate/inconsistent calibration sample')
+            reps[rep] = (number(row[8]), number(row[9]))
+        elif tag == 'DECISION':
             require(key not in decisions and row[4] and row[5], 'duplicate/empty decision')
             require(row[6] in ('0', '1'), 'invalid acceptance')
             accepted = row[6] == '1'
@@ -66,7 +121,7 @@ def audit(lines):
             bucket[idx] = number(row[5])
     keys = {(p, f) for p in PROFILES for f in FAMILIES}
     require(markers == 1, 'missing/duplicate parity marker')
-    require(set(decisions) == set(blind) == set(raw) == keys, 'incomplete profiles')
+    require(set(decisions) == set(blind) == set(raw) == set(counts) == set(calibration_samples) == keys, 'incomplete profiles')
     require(set(ratios) == set(PROFILES), 'incomplete ratios')
     result = []
     for p in PROFILES:
@@ -74,12 +129,13 @@ def audit(lines):
         for f in FAMILIES:
             key = (p, f)
             winner, selected, accepted, calibration = decisions[key]
+            calibration_proof = calibration_decision(counts[key], calibration_samples[key], decisions[key])
             route, cold, median, p95 = blind[key]
             require(route == selected, 'blind route differs from selected')
             require(set(raw[key]) == set(range(36)), 'missing samples')
             ordered = sorted(raw[key].values())
             require(median > 0 and p95 > 0 and close(median, ordered[17]) and close(p95, ordered[34]), 'summary mismatch')
-            record[f] = dict(winner=winner, selected=selected, accepted=accepted, calibration_ms=calibration, cold_ns=cold, median_ns=median, p95_ns=p95)
+            record[f] = dict(winner=winner, selected=selected, accepted=accepted, calibration_ms=calibration, cold_ns=cold, median_ns=median, p95_ns=p95, calibration_proof=calibration_proof)
         a, b = record['classic'], record['manti']
         ratio = a['median_ns'] / b['median_ns']
         tail = a['p95_ns'] / b['p95_ns']

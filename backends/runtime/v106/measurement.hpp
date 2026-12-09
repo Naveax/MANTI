@@ -22,7 +22,7 @@ template<class In,class Out> void measure(const std::string& name,std::size_t n,
     const std::vector<Candidate<In,Out>>& classic,const std::vector<Candidate<In,Out>>& modern,
     const Factory<In,Out>& oracle,const std::vector<In>& train,const std::vector<In>& validation,
     const std::vector<In>& blind,runtime75::Policy policy={100000,3,.05,.10}){
-    if(blind.size()<2||!oracle)throw std::invalid_argument("blind data");
+    if(train.size()!=2||validation.size()!=2||blind.size()<2||!oracle)throw std::invalid_argument("blind data");
     using Clock=std::chrono::steady_clock;using Call=runtime75::Call<In,Out>;
     struct Choice{Decision d;Factory<In,Out> factory;};
     auto choose=[&](const auto& routes){
@@ -62,6 +62,20 @@ template<class In,class Out> void measure(const std::string& name,std::size_t n,
     for(unsigned i=0;i<2;++i){
         auto family=i?"manti":"classic";auto& d=chosen[i]->d;auto s=summaries[i];
         std::cout<<"DECISION,"<<name<<','<<n<<','<<family<<','<<d.winner<<','<<d.selected<<','<<d.accepted<<','<<d.calibration_ms<<','<<policy.expected_calls<<'\n';
+        // Export calibration traces before the final blind evidence.
+        // Each V106 calibration batch has one cold and one warm observation.
+        std::cout<<"CALCOUNT,"<<name<<','<<n<<','<<family<<','<<d.training.size()<<','<<d.holdout.size()<<'\n';
+        auto calibration=[&](const char* phase,const auto& entries){
+            for(std::size_t j=0;j<entries.size();++j){
+                const auto& entry=entries[j];
+                for(std::size_t k=0;k<entry.raw.size();++k){
+                    const auto& sample=entry.raw[k];
+                    if(sample.warm_ms.size()!=1)throw std::logic_error("V106 calibration sample shape");
+                    std::cout<<"CAL,"<<name<<','<<n<<','<<family<<','<<phase<<','<<j<<','<<entry.id<<','<<k<<','<<sample.cold_ms<<','<<sample.warm_ms.front()<<'\n';
+                }
+            }
+        };
+        calibration("train",d.training);calibration("validation",d.holdout);
         std::cout<<"BLIND,"<<name<<','<<n<<','<<family<<','<<d.selected<<','<<cold[i]<<','<<s.median_ns<<','<<s.p95_ns<<','<<raw[i].size()<<'\n';
         for(unsigned j=0;j<raw[i].size();++j)std::cout<<"RAW,"<<name<<','<<n<<','<<family<<','<<j<<','<<raw[i][j]<<'\n';
     }
