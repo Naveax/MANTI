@@ -24,7 +24,7 @@ int main(int argc,char**){
                 auto r=e.evaluate(rows);ck(r.outputs==expected&&r.stats.native_rows+r.stats.gmp_rows==rows.size()&&r.stats.peak_payload_bytes<=65536);
                 creations+=r.stats.workspace_creations;ck(creations<=1&&r.stats.allocated_bytes<=65536);
                 if(!gpu)ck(!r.stats.upload_bytes&&!r.stats.download_bytes&&!r.stats.allocated_bytes&&!creations);
-                if(gpu&&r.stats.chunks)ck(creations==1&&r.stats.allocated_bytes>0);
+                if(gpu&&r.stats.chunks)ck(e.workspace_allocated()&&r.stats.allocated_bytes>0);
                 if(id==2)ck(r.stats.native_rows==0&&r.stats.chunks==0);
                 checks+=rows.size()*f.outputs.size();native+=r.stats.native_rows;fallback+=r.stats.gmp_rows;++frames;
             }
