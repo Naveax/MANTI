@@ -1,4 +1,5 @@
 #include "catalog.hpp"
+#include "../v78/fixtures.hpp"
 #include <iostream>
 #include <random>
 using namespace manti::dag84;
@@ -18,6 +19,15 @@ int main(int argc,char** argv){
  for(auto& e:d.holdout)std::cout<<"holdout,"<<e.id<<','<<e.timing.cold_ms<<','<<e.timing.warm_ms<<','<<e.timing.p95_ms<<'\n';
  auto bad=manti::dag82::fixture(0);auto bc=catalog(bad.graph,bad.outputs,o);
  for(auto& route:bc.routes){auto e=route.factory();bool rejected=false;try{e({{1,2,0}});}catch(const std::domain_error&){rejected=true;}if(!rejected)throw std::runtime_error("domain "+route.id);if(e({{1,2,3}})!=Rows{{3,9,3}})throw std::runtime_error("recovery "+route.id);}
+ for(unsigned id=0;id<5;++id){
+  auto f78=manti::dag78::fixture(id);auto cat=catalog(f78.graph,f78.outputs,o);
+  manti::dag66::Engine ref(f78.graph,f78.outputs);Rows rows,expected;
+  std::mt19937 hold(781984+id);
+  for(unsigned i=0;i<67;++i){std::vector<Q> row;for(auto x:ref.inputs()){(void)x;row.push_back(i%11==0?manti::dag69::rational(INT64_MAX):i%13==0?manti::dag69::rational(INT64_MIN):i%7==0?Q(1,3):Q(1+hold()%100));}ref.reset(row);expected.push_back(ref.outputs());rows.push_back(std::move(row));}
+  unsigned matched=0;for(auto& route:cat.routes)if(route.id.rfind("v78/",0)==0){++matched;if(route.factory()(rows)!=expected)throw std::runtime_error("V78 holdout parity");}
+  if(matched!=2)throw std::runtime_error("V78 registration");
+ }
+ {Builder b;auto x=b.input();auto c=b.constant(1234567);auto y=b.binary(manti::dag66::Op::add,x,c);auto cat=catalog(b,{y},o);for(auto& route:cat.routes)if(route.id.rfind("v78/",0)==0)throw std::runtime_error("unregistered V78 graph");}
  for(auto& s:c.excluded)std::cout<<"excluded,"<<s<<'\n';
  std::cout<<"routes="<<c.routes.size()<<" checks="<<checks<<" domain_routes="<<bc.routes.size()<<" selected="<<d.selected<<" physical="<<gpu<<'\n';
 }

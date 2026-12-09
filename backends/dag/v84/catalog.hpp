@@ -5,6 +5,7 @@
 namespace manti::dag84 {
 using namespace dag79;
 struct Catalog {std::vector<Candidate> routes;std::vector<std::string> excluded;};
+void add_v78(Catalog&,const Builder&,const std::vector<Id>&);
 inline Catalog catalog(const Builder& b,const std::vector<Id>& out,const dag74::Options& o={}){
  if(!o.max_rows)throw std::invalid_argument("max rows");
  Catalog c;c.routes=dag79::candidates(b,out,{o,{}});
@@ -34,7 +35,7 @@ inline Catalog catalog(const Builder& b,const std::vector<Id>& out,const dag74::
  try{dag82::Batch probe(i,opt);}catch(const std::range_error&){c.excluded.push_back("v82 budget");continue;}
  add(gpu?"v82/cuda":"v82/host",[i,opt](){auto e=std::make_shared<dag82::Batch>(i,opt);return [e](const Rows& rows){return e->evaluate(rows).outputs;};});}break;}
  if(!matched)c.excluded.push_back("v82: no exact registered graph");
- c.excluded.push_back("v78: unmerged research route");
+ add_v78(c,b,out);
  if(!o.enable_gpu||!dag80::gpu_available())c.excluded.push_back("physical GPU UNVERIFIED");
  return c;
 }
