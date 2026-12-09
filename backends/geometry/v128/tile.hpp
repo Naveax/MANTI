@@ -50,7 +50,7 @@ class Prepared{
         bool boundary=false;
         for(auto e:edges_){
             S v=e.x*q.x_[i]+e.y*q.y_[i]+e.c;
-            if(v<0)return Location::outside;boundary|=v==0;
+            if(v<0)return 0;boundary|=v==0;
         }return boundary?1:2;
     }
 #if MANTI128_AVX2
