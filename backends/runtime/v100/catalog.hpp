@@ -1,6 +1,7 @@
 #pragma once
 #include "../v95/fixtures.hpp"
 #include "../../geometry/v98/candidate.hpp"
+#include "../../geometry/v101/candidate.hpp"
 #include "../../physics/v99/contact.hpp"
 namespace manti::runtime100 {
 using runtime95::Options;using runtime95::Rows;using runtime95::Q;
@@ -12,7 +13,7 @@ inline std::vector<MathCandidate> math_routes(const Builder& b,const std::vector
     return runtime95::math_routes(b,out,o);
 }
 inline std::vector<GeometryCandidate> geometry_routes(){
-    auto r=runtime95::geometry_routes();geometry98::append(r);return r;
+    auto r=runtime95::geometry_routes();geometry98::append(r);geometry101::append(r);return r;
 }
 inline std::vector<ContactCandidate> contact_routes(Options o={}){
     auto r=runtime95::contact_routes(o);
