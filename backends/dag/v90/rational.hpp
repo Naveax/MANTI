@@ -94,21 +94,38 @@ public:
     }
     const auto& inputs()const noexcept{return plan_.inputs();}
     const auto& plan_stats()const noexcept{return plan_.stats();}
-    Result evaluate(const Rows& rows){
-        for(const auto& r:rows)if(r.size()!=inputs().size())throw std::invalid_argument("input count");
-        Result result;result.outputs.reserve(rows.size());
-        for(const auto& row:rows){
+private:
+    template<class Emit> Counters execute(const Rows& rows,std::size_t lo,std::size_t hi,Emit emit){
+        if(lo>hi||hi>rows.size())throw std::out_of_range("row range");
+        for(auto i=lo;i<hi;++i)if(rows[i].size()!=inputs().size())throw std::invalid_argument("input count");
+        Counters s;
+        for(auto row_index=lo;row_index<hi;++row_index){
+            const auto& row=rows[row_index];
             for(std::size_t i=0;i<constants_.size();++i){
                 const auto& n=plan_.instructions()[i];Number next;
                 if(n.op==Op::input)next=Number::from(row[n.a]);
                 else if(n.op==Op::constant)next=constants_[i];
-                else next=Number::calculate(n.op,slots_[n.a],slots_[n.b],result.stats);
+                else next=Number::calculate(n.op,slots_[n.a],slots_[n.b],s);
                 slots_[n.dst]=std::move(next);
             }
             std::vector<Q> out;out.reserve(plan_.output_slots().size());
             for(auto i:plan_.output_slots())out.push_back(slots_[i].rational());
-            result.outputs.push_back(std::move(out));
-        }return result;
+
+            emit(row_index,std::move(out));
+        }return s;
+    }
+public:
+    Result evaluate(const Rows& rows){
+        Result result;result.outputs.reserve(rows.size());
+        result.stats=execute(rows,0,rows.size(),[&](std::size_t,std::vector<Q>&& row){result.outputs.push_back(std::move(row));});
+        return result;
+    }
+    // The caller must provide a separate pre-sized output batch and exclusive
+    // ownership of [lo,hi). On failure that range may be partially written.
+    // A transactional caller publishes results only after all workers succeed.
+    Counters evaluate_into(const Rows& rows,std::size_t lo,std::size_t hi,Rows& dst){
+        if(&rows==&dst||dst.size()!=rows.size())throw std::invalid_argument("output storage");
+        return execute(rows,lo,hi,[&](std::size_t i,std::vector<Q>&& row){dst[i]=std::move(row);});
     }
 };
 }
