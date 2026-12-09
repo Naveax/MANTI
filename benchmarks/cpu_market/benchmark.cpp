@@ -1,5 +1,6 @@
 #include "../../backends/dag/v84/catalog.hpp"
 #include "../../backends/geometry/v71/geometry.hpp"
+#include "../../backends/geometry/v89/geometry.hpp"
 #include "../../backends/cuda/v60/spatial_grid.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
 #include <chrono>
@@ -74,6 +75,8 @@ void geometry(){
         auto expected=run(2);
         std::vector<Route<std::vector<int>>> routes{{"classic_boost_int256",[&]{return run(0);}},{"manti_gmp",[&]{return run(2);}},{"manti_adaptive",[&]{return run(3);}}};
         if(!mixed)routes.push_back({"classic_cpp_int64_bounded",[&]{return run(1);}});
+        routes.push_back({"manti_v89_per_case",[&]{return geometry89::batch3(rows,geometry89::Mode::per_case);}});
+        routes.push_back({"manti_v89_batch_probe",[&]{return geometry89::batch3(rows,geometry89::Mode::batch_probe);}});
         measure(mixed?"geometry_full":"geometry_small",rows.size(),expected,routes);
     }
 }
