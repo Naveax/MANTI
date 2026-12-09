@@ -4,22 +4,36 @@
 #include <iomanip>
 using namespace manti::runtime95;
 template<class In,class Out> void measure(const std::string& name,std::size_t n,
- const std::vector<runtime75::Candidate<In,Out>>& classic,const std::vector<runtime75::Candidate<In,Out>>& manti,
- const runtime75::Factory<In,Out>& oracle,const std::vector<In>& train,const std::vector<In>& hold){
-    // Independent training selects each family winner; holdout is not used to pick routes.
-    auto run=[&](const char* family,const auto& c){
-        auto d=calibrate(c,oracle,train,hold,{100000,3,0.0,1.0});
+ const std::vector<::manti::runtime75::Candidate<In,Out>>& classic,const std::vector<::manti::runtime75::Candidate<In,Out>>& modern,
+ const ::manti::runtime75::Factory<In,Out>& oracle,const std::vector<In>& train,const std::vector<In>& hold){
+    // Separate training selects winners; independent holdout measures both on paired shuffled calls.
+    auto choose=[&](const auto& c){
+        auto d=::manti::runtime95::calibrate(c,oracle,train,hold,{100000,3,0.0,1.0});
         auto i=std::find_if(c.begin(),c.end(),[&](auto& x){return x.id==d.winner;});
         if(i==c.end())throw std::logic_error("winner");
-        auto call=i->factory(),ref=oracle();std::vector<Out> expected;
-        for(auto& x:hold)expected.push_back(ref(x));std::vector<double> raw;
-        for(unsigned k=0;k<10;++k){auto t=std::chrono::steady_clock::now();
-            for(std::size_t j=0;j<hold.size();++j)if(call(hold[j])!=expected[j])throw std::logic_error("holdout parity");
-            auto ns=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t).count()/hold.size();if(k)raw.push_back(ns);}
-        std::sort(raw.begin(),raw.end());
-        std::cout<<"RESULT,"<<name<<','<<n<<','<<family<<','<<i->id<<','<<raw[4]<<','<<raw.back()<<','<<d.calibration_ms<<','<<d.selected<<'\n';
-        for(auto v:raw)std::cout<<"RAW,"<<name<<','<<n<<','<<family<<','<<v<<'\n';
-    };run("classic",classic);run("manti",manti);
+        return std::make_pair(std::move(d),i->factory());
+    };
+    auto a=choose(classic),b=choose(modern);auto ref=oracle();std::vector<Out> expected;
+    for(auto& x:hold)expected.push_back(ref(x));
+    std::array<std::vector<double>,2> raw;std::mt19937 rng(950097);
+    std::array<unsigned,2> order{0,1};
+    for(unsigned k=0;k<10;++k){
+        std::shuffle(order.begin(),order.end(),rng);
+        for(auto i:order){
+            auto& call=i?b.second:a.second;double ns=0;
+            for(std::size_t j=0;j<hold.size();++j){
+                auto t=std::chrono::steady_clock::now();auto out=call(hold[j]);
+                ns+=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t).count();
+                if(out!=expected[j])throw std::logic_error("holdout parity");
+            }
+            if(k)raw[i].push_back(ns/hold.size());
+        }
+    }
+    for(unsigned i=0;i<2;++i){
+        auto family=i?"manti":"classic";auto& d=i?b.first:a.first;auto sorted=raw[i];std::sort(sorted.begin(),sorted.end());
+        std::cout<<"RESULT,"<<name<<','<<n<<','<<family<<','<<d.winner<<','<<sorted[4]<<','<<sorted.back()<<','<<d.calibration_ms<<','<<d.selected<<'\n';
+        for(unsigned k=0;k<raw[i].size();++k)std::cout<<"RAW,"<<name<<','<<n<<','<<family<<','<<k<<','<<raw[i][k]<<'\n';
+    }
 }
 using namespace manti;
 int main(){
@@ -28,7 +42,7 @@ int main(){
         auto f=fixture(kind);auto c=math_routes(f.graph,f.outputs,o);
         MathCandidate classic{"classic_gmp_formula",[kind](){return [kind](const Rows& r){return formula(kind,r);};}};
         std::vector<MathCandidate> baseline{classic,runtime94::candidate(classic,{2,256}),runtime94::candidate(classic,{4,256})};
-        runtime75::Factory<Rows,Rows> oracle=[f](){return [f](const Rows& r){return reference(f,r);};};
+        ::manti::runtime75::Factory<Rows,Rows> oracle=[f](){return [f](const Rows& r){return reference(f,r);};};
         std::vector<Rows> train,hold;for(unsigned k=0;k<4;++k)(k<2?train:hold).push_back(input(kind,4096,mix,rng));
         measure("math_"+std::to_string(kind)+"_"+std::to_string(mix),4096,baseline,c,oracle,train,hold);
     }

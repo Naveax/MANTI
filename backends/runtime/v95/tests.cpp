@@ -10,8 +10,8 @@ int main(){
         std::vector<Rows> train,hold;
         for(unsigned k=0;k<4;++k){auto rows=input(kind,65+k,k%3,rng);auto expected=reference(f,rows);ck(formula(kind,rows)==expected);
             for(auto& route:c){ck(route.factory()(rows)==expected);checks+=rows.size();}(k<2?train:hold).push_back(rows);}
-        runtime75::Factory<Rows,Rows> oracle=[f](){return [f](const Rows& r){return reference(f,r);};};
-        auto d=calibrate(c,oracle,train,hold,{100000,3,.05,.10});
+        manti::runtime75::Factory<Rows,Rows> oracle=[f](){return [f](const Rows& r){return reference(f,r);};};
+        auto d=manti::runtime95::calibrate(c,oracle,train,hold,{100000,3,.05,.10});
         ck(d.training.size()==c.size());std::cout<<"math_selected,"<<kind<<','<<d.selected<<'\n';
     }
     auto f=manti::dag82::fixture(0);auto c=math_routes(f.graph,f.outputs,o);
