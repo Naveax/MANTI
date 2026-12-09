@@ -39,11 +39,13 @@ public:
   if(!k){auto c=run(cpu_,rows);out.outputs=std::move(c.outputs);out.stats.cpu_rows=n;out.stats.cpu_ms=c.ms;out.stats.retired=retired_;return out;}
   Rows left(rows.begin(),rows.end()-k),right(rows.end()-k,rows.end());
   auto task=std::async(std::launch::async,[&]{return run(accelerator_,right);});
-  auto c=run(cpu_,left);Timed a;
+  Timed c,a;std::exception_ptr cpu_error;
+  try{c=run(cpu_,left);}catch(...){cpu_error=std::current_exception();}
   try{a=task.get();}catch(const std::runtime_error&){
    // A failed accelerator session is never reused. Replay through the exact CPU route.
-   retired_=true;a=run(cpu_,right);out.stats.replayed_rows=k;
+   retired_=true;if(!cpu_error){a=run(cpu_,right);out.stats.replayed_rows=k;}
   }
+  if(cpu_error)std::rethrow_exception(cpu_error);
   out.stats.cpu_rows=n-k+out.stats.replayed_rows;
   out.stats.accelerator_rows=retired_?0:k;out.stats.retired=retired_;
   out.stats.cpu_ms=c.ms+(retired_?a.ms:0);out.stats.accelerator_ms=retired_?0:a.ms;
