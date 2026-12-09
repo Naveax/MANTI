@@ -3,15 +3,15 @@
 #include <random>
 #include <iostream>
 using namespace manti::geometry101;
-using W=boost::multiprecision::int256_t;
+using OracleWide=boost::multiprecision::int256_t;
 void ck(bool b){if(!b)throw std::runtime_error("V101 parity");}
 int oracle(const Case3& a){
-    std::array<std::array<W,3>,4> p{};
+    std::array<std::array<OracleWide,3>,4> p{};
     for(unsigned i=0;i<4;++i)for(unsigned j=0;j<3;++j)p[i][j]=a[i][j];
-    W x=p[1][0]-p[0][0],y=p[1][1]-p[0][1],z=p[1][2]-p[0][2];
-    W u=p[2][0]-p[0][0],v=p[2][1]-p[0][1],w=p[2][2]-p[0][2];
-    W r=p[3][0]-p[0][0],s=p[3][1]-p[0][1],t=p[3][2]-p[0][2];
-    W d=x*(v*t-w*s)-y*(u*t-w*r)+z*(u*s-v*r);return (d>0)-(d<0);
+    OracleWide x=p[1][0]-p[0][0],y=p[1][1]-p[0][1],z=p[1][2]-p[0][2];
+    OracleWide u=p[2][0]-p[0][0],v=p[2][1]-p[0][1],w=p[2][2]-p[0][2];
+    OracleWide r=p[3][0]-p[0][0],s=p[3][1]-p[0][1],t=p[3][2]-p[0][2];
+    OracleWide d=x*(v*t-w*s)-y*(u*t-w*r)+z*(u*s-v*r);return (d>0)-(d<0);
 }
 int main(){
     std::mt19937_64 rng(1010101);std::size_t checks=0;Stats sum;
