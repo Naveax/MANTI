@@ -26,8 +26,8 @@ int main(){
         for(unsigned e=0;e<3;++e)for(unsigned w:{1u,2u,4u}){
             Options o{w,64};auto engine=static_cast<Engine>(e);
             std::array<Candidate,4> routes{manti::runtime103::candidate(base[e],o),
-                manti::runtime104::candidate(b,out,engine,o),candidate(b,out,engine,o),
-                candidate(b,out,engine,o,Schedule::chunked,64)};
+                manti::runtime104::candidate(b,out,engine,o),manti::runtime107::candidate(b,out,engine,o),
+                manti::runtime107::candidate(b,out,engine,o,Schedule::chunked,64)};
             std::array<manti::runtime94::Call,4> calls;
             for(unsigned i=0;i<4;++i){
                 auto t=Clock::now();calls[i]=routes[i].factory();auto value=calls[i](rows);
