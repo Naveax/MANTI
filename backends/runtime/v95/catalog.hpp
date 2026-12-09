@@ -2,6 +2,7 @@
 #include "../../dag/v84/catalog.hpp"
 #include "../../dag/v90/candidate.hpp"
 #include "../../dag/v91/candidate.hpp"
+#include "../../dag/v96/candidate.hpp"
 #include "../../geometry/v89/geometry.hpp"
 #include "../../physics/v93/contact.hpp"
 #include "../v94/parallel.hpp"
@@ -15,11 +16,11 @@ inline std::vector<MathCandidate> math_routes(const Builder& b,const std::vector
     if(o.execution.enable_gpu)throw std::invalid_argument("V95 CPU-only catalog");
     auto c=dag84::catalog(b,out,o.execution);
     auto& r=c.routes;
-    r.push_back(dag90::candidate(b,out));r.push_back(dag91::candidate(b,out));
+    r.push_back(dag90::candidate(b,out));r.push_back(dag91::candidate(b,out));dag96::append(r,b,out);
     // Explicit CPU allowlist. Do not wrap GPU, partitioned or incremental sessions.
     auto snapshot=r;
     for(auto& a:snapshot){
-        bool eligible=a.id=="v88/affine"||a.id=="v90/native_rational"||a.id=="v91/fixed_integer"||
+        bool eligible=a.id=="v96/polynomial"||a.id=="v88/affine"||a.id=="v90/native_rational"||a.id=="v91/fixed_integer"||
             a.id=="original/avx2"||a.id=="original/avx512"||a.id=="original/gmp";
         if(!eligible)continue;
         for(unsigned w:{2u,4u,8u})if(w<=o.workers)r.push_back(runtime94::candidate(a,{w,o.min_rows}));
