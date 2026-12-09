@@ -2,6 +2,7 @@
 #include "../v83/partition.hpp"
 #include "../v79/pipeline.hpp"
 #include "../v82/batch.hpp"
+#include "../v88/candidate.hpp"
 namespace manti::dag84 {
 using namespace dag79;
 struct Catalog {std::vector<Candidate> routes;std::vector<std::string> excluded;};
@@ -36,6 +37,7 @@ inline Catalog catalog(const Builder& b,const std::vector<Id>& out,const dag74::
  add(gpu?"v82/cuda":"v82/host",[i,opt](){auto e=std::make_shared<dag82::Batch>(i,opt);return [e](const Rows& rows){return e->evaluate(rows).outputs;};});}break;}
  if(!matched)c.excluded.push_back("v82: no exact registered graph");
  add_v78(c,b,out);
+ dag88::append(c.routes,b,out);
  if(!o.enable_gpu||!dag80::gpu_available())c.excluded.push_back("physical GPU UNVERIFIED");
  return c;
 }
