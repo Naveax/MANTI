@@ -4,7 +4,7 @@
 using namespace manti::geometry126;
 void ck(bool b){if(!b)throw std::runtime_error("V126 parity");}
 int main(){
-    std::mt19937_64 rng(1260101);std::size_t checks=0,rejects=0;
+    std::mt19937_64 rng(1260201);std::size_t checks=0,rejects=0;
     for(I origin:{INT64_MIN,INT64_MAX-16384,I(-8192)}){
         Point lo{origin,origin},hi{origin+16384,origin+16384};
         for(unsigned n:{0u,1u,7u,8u,9u,257u}){
@@ -16,8 +16,8 @@ int main(){
                 if(k==1)t={{{origin,origin},{origin+16384,origin},{origin,origin+16384}}};
                 Locations ref;for(auto p:saved)ref.push_back(manti::geometry71::locate(t[0],t[1],t[2],p,manti::geometry71::Mode::gmp));
                 Prepared a(tile,t);
-                for(auto mode:{Mode::scalar,Mode::adaptive,Mode::avx2}){
-                    if(mode==Mode::avx2&&!manti::geometry124::available())continue;
+                for(auto mode:{Mode::scalar,Mode::adaptive,Mode::avx2,Mode::legacy}){
+                    if((mode==Mode::avx2||mode==Mode::legacy)&&!manti::geometry124::available())continue;
                     ck(a.locate(tile,mode)==ref);checks+=ref.size();
                 }
             }

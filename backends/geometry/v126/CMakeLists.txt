@@ -18,3 +18,6 @@ target_link_libraries(test126 PRIVATE geometry126)
 add_test(NAME exact_prepared_triangle COMMAND test126)
 add_executable(bench126 benchmark.cpp)
 target_link_libraries(bench126 PRIVATE geometry126)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME tile_evidence_audit COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_audit.py")

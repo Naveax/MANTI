@@ -1,7 +1,7 @@
 name: MANTI V126 owned query tile geometry
 on:
   pull_request:
-    paths: ['backends/geometry/v126/**', 'backends/geometry/v124/**', 'backends/geometry/v117/**', 'backends/geometry/v113/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry126.yml']
+    paths: ['backends/geometry/v126/**', 'backends/geometry/v124/**', 'backends/geometry/v123/**', 'backends/geometry/v125/**', 'backends/geometry/v117/**', 'backends/geometry/v113/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry126.yml']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev python3
       - run: cmake -S backends/geometry/v126 -B build-v126 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v126 --parallel 2
       - run: ctest --test-dir build-v126 -V --output-on-failure
@@ -28,6 +28,7 @@ jobs:
           mkdir -p evidence
           { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v126/CMakeCache.txt; } > evidence/provenance.txt
           ./build-v126/bench126 | tee evidence/raw.csv
+          python3 backends/geometry/v126/audit.py evidence/raw.csv > evidence/audited.json
       - if: matrix.sanitize == 'OFF' && always()
         uses: actions/upload-artifact@v4
         with:

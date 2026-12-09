@@ -1,5 +1,7 @@
 #pragma once
 #include "../v124/triangle.hpp"
+#include <cstring>
+#include <type_traits>
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__) && !defined(_MSC_VER)
 #define MANTI126_AVX2 1
 #else
@@ -9,7 +11,9 @@ namespace manti::geometry126 {
 using geometry124::I;using geometry124::Point;using geometry124::Triangle;
 using geometry124::Queries;using geometry124::Locations;using geometry124::Location;
 using S=std::int32_t;using U=std::uint64_t;
-enum class Mode{scalar,adaptive,avx2};
+enum class Mode{scalar,adaptive,avx2,legacy};
+static_assert(std::is_same_v<std::underlying_type_t<Location>,int> && sizeof(Location)==4);
+static_assert(int(Location::outside)==0&&int(Location::boundary)==1&&int(Location::inside)==2);
 class Tile{
     Point lo_,hi_;
     std::vector<S> x_,y_,reject_;
@@ -40,13 +44,17 @@ class Prepared{
         }return boundary?Location::boundary:Location::inside;
     }
 #if MANTI126_AVX2
-    __attribute__((target("avx2"))) void batch(const Tile& q,Locations& out,std::size_t& i)const noexcept{
+    template<bool Legacy> __attribute__((target("avx2"))) void batch(const Tile& q,Locations& out,std::size_t& i)const noexcept{
         auto zero=_mm256_setzero_si256();
         __m256i ax[3],ay[3],ac[3];
         for(unsigned j=0;j<3;++j){ax[j]=_mm256_set1_epi32(edges_[j].x);ay[j]=_mm256_set1_epi32(edges_[j].y);ac[j]=_mm256_set1_epi32(edges_[j].c);}
         for(;q.size()-i>=8;i+=8){
             auto reject=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(q.reject_.data()+i));
-            if(_mm256_movemask_ps(_mm256_castsi256_ps(reject))==255){for(unsigned j=0;j<8;++j)out[i+j]=Location::outside;continue;}
+            if(_mm256_movemask_ps(_mm256_castsi256_ps(reject))==255){
+                if constexpr(Legacy){for(unsigned j=0;j<8;++j)out[i+j]=Location::outside;}
+                else std::memcpy(out.data()+i,&zero,sizeof(zero));
+                continue;
+            }
             auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(q.x_.data()+i));
             auto y=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(q.y_.data()+i));
             auto boundary=zero;
@@ -55,8 +63,16 @@ class Prepared{
                 reject=_mm256_or_si256(reject,_mm256_cmpgt_epi32(zero,v));
                 boundary=_mm256_or_si256(boundary,_mm256_cmpeq_epi32(zero,v));
             }
-            unsigned r=_mm256_movemask_ps(_mm256_castsi256_ps(reject)),b=_mm256_movemask_ps(_mm256_castsi256_ps(boundary));
-            for(unsigned j=0;j<8;++j)out[i+j]=(r&(1u<<j))?Location::outside:(b&(1u<<j))?Location::boundary:Location::inside;
+            if constexpr(Legacy){
+                unsigned r=_mm256_movemask_ps(_mm256_castsi256_ps(reject)),b=_mm256_movemask_ps(_mm256_castsi256_ps(boundary));
+                for(unsigned j=0;j<8;++j)out[i+j]=(r&(1u<<j))?Location::outside:(b&(1u<<j))?Location::boundary:Location::inside;
+            }else{
+                // boundary = -1 or 0; adding 2 yields boundary=1, inside=2.
+                // Outside always overrides boundary. Copy trivially copyable
+                // valid enum representations, no aliasing through enum storage.
+                auto code=_mm256_andnot_si256(reject,_mm256_add_epi32(_mm256_set1_epi32(2),boundary));
+                std::memcpy(out.data()+i,&code,sizeof(code));
+            }
         }
     }
 #endif
@@ -79,13 +95,13 @@ public:
     }
     Locations locate(const Tile& q,Mode mode=Mode::adaptive)const{
         if(q.lo_!=lo_||q.hi_!=hi_)throw std::invalid_argument("tile domain mismatch");
-        if(mode!=Mode::scalar&&mode!=Mode::adaptive&&mode!=Mode::avx2)throw std::invalid_argument("mode");
+        if(mode!=Mode::scalar&&mode!=Mode::adaptive&&mode!=Mode::avx2&&mode!=Mode::legacy)throw std::invalid_argument("mode");
         const bool vec=mode!=Mode::scalar&&geometry124::available();
-        if(mode==Mode::avx2&&!vec)throw std::invalid_argument("AVX2 unavailable");
+        if((mode==Mode::avx2||mode==Mode::legacy)&&!vec)throw std::invalid_argument("AVX2 unavailable");
         if(degenerate_)return Locations(q.size(),Location::degenerate);
         Locations out(q.size());std::size_t i=0;
 #if MANTI126_AVX2
-        if(vec)batch(q,out,i);
+        if(vec){if(mode==Mode::legacy)batch<true>(q,out,i);else batch<false>(q,out,i);}
 #endif
         for(;i<q.size();++i)out[i]=scalar(q,i);
         return out;
