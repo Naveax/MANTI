@@ -1,0 +1,28 @@
+name: MANTI V102 factored polynomial execution
+on:
+  pull_request:
+    paths: ['backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag102.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v102 -B build-v102 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v102 --parallel 2
+      - run: ctest --test-dir build-v102 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v102/bench102 | tee v102-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v102-${{ matrix.compiler }}
+          path: v102-raw.csv

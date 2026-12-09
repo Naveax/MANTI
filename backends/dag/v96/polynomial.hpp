@@ -101,6 +101,8 @@ public:
     }
     const auto& inputs()const noexcept{return inputs_;}
     Stats stats()const noexcept{return stats_;}
+    const std::vector<Formula>& formulas()const noexcept{return formulas_;}
+    const std::vector<std::size_t>& output_map()const noexcept{return output_map_;}
     Rows evaluate(const Rows& rows,Stats* evidence=nullptr)const{
         Stats s=stats_;Rows result;result.reserve(rows.size());
         std::vector<std::array<I,2>> small(inputs_.size());
