@@ -20,7 +20,7 @@ int main(){
     auto cpu=[](const Rows& r){return r;};
     std::atomic<unsigned> calls{0};
     Dispatcher model(cpu,[&](const Rows& r){++calls;ck(r.size()<=7);return r;},m);
-    Rows rows;for(unsigned i=0;i<32;++i)rows.push_back({dag66::Q(i)});
+    Rows rows;for(unsigned i=0;i<32;++i)rows.push_back({manti::dag66::Q(i)});
     auto a=model.evaluate(rows);ck(a.outputs==rows&&a.stats.accelerator_rows==7&&a.stats.cpu_rows==25);
     Rows malformed=rows;mpz_set_ui(mpq_denref(malformed[0][0].get_mpq_t()),0);
     try{model.evaluate(malformed);throw std::logic_error("invalid rational");}catch(const std::domain_error&){}
