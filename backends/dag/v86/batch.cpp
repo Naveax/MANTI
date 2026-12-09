@@ -45,8 +45,8 @@ Result Batch::evaluate(const Rows& rows){
         }else{
 #ifdef MANTI86_CUDA
             try{
-                if(!workspace_){workspace_=detail::make_gpu(id_,d.inputs,d.outputs,capacity_);++result.stats.workspace_creations;}
-                out=workspace_->run(in,flags);
+                if(!workspace_){workspace_=detail::make_gpu(id_,d.inputs,d.outputs,capacity_,options_.block_threads);++result.stats.workspace_creations;}
+                out=workspace_->run(in,flags);result.stats.block_threads=workspace_->block_threads();
             }catch(...){failed_=true;throw;}
             result.stats.allocated_bytes=mul(capacity_,add(mul(add(d.inputs,d.outputs),sizeof(I)),1));
 #else
