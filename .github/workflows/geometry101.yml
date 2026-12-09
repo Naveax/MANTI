@@ -1,0 +1,29 @@
+name: MANTI V101 certified wide geometry
+on:
+  pull_request:
+    paths: ['backends/geometry/v101/**', 'backends/geometry/v98/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry101.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev
+      - run: lscpu
+      - run: cmake -S backends/geometry/v101 -B build-v101 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v101 --parallel 2
+      - run: ctest --test-dir build-v101 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v101/bench101 | tee v101-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v101-${{ matrix.compiler }}
+          path: v101-raw.csv
