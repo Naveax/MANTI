@@ -1,0 +1,28 @@
+name: MANTI V94 parallel exact CPU runtime
+on:
+  pull_request:
+    paths: ['backends/runtime/v94/**', 'backends/physics/v92/**', 'backends/dag/v88/**', 'backends/dag/v90/**', 'backends/dag/v91/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/runtime94.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/runtime/v94 -B build-v94 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v94 --parallel 2
+      - run: ctest --test-dir build-v94 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: ./build-v94/bench94 | tee v94-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v94-${{ matrix.compiler }}
+          path: v94-raw.csv
