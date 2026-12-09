@@ -1,7 +1,7 @@
 name: MANTI V116 local cell patch
 on:
   pull_request:
-    paths: ['backends/physics/v116/**', 'backends/physics/v111/**', 'backends/physics/v105/**', 'backends/physics/v99/**', 'backends/physics/v92/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/physics116.yml']
+    paths: ['backends/physics/v116/**', 'backends/physics/v115/**', 'backends/physics/v111/**', 'backends/physics/v105/**', 'backends/physics/v99/**', 'backends/physics/v92/**', 'backends/cuda/v58/**', 'backends/cuda/v60/**', '.github/workflows/physics116.yml']
 permissions:
   contents: read
 jobs:
