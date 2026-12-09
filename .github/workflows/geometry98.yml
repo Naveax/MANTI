@@ -1,0 +1,29 @@
+name: MANTI V98 SIMD geometry
+on:
+  pull_request:
+    paths: ['backends/geometry/v98/**', 'backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry98.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libboost-dev
+      - run: lscpu
+      - run: cmake -S backends/geometry/v98 -B build-v98 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v98 --parallel 2
+      - run: ctest --test-dir build-v98 -V
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: set -o pipefail; ./build-v98/bench98 | tee v98-raw.csv
+      - if: matrix.sanitize == 'OFF'
+        uses: actions/upload-artifact@v4
+        with:
+          name: v98-${{ matrix.compiler }}
+          path: v98-raw.csv
