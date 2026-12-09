@@ -1,0 +1,23 @@
+name: MANTI V112 capacity aware dispatch
+on:
+  pull_request:
+    paths: ['backends/dag/v112/**', 'backends/dag/v85/**', 'backends/dag/v84/**', '.github/workflows/dag112.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v112 -B build-v112 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v112 --parallel 2
+      - run: ctest --test-dir build-v112 -V --output-on-failure
