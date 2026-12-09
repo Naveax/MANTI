@@ -1,7 +1,7 @@
 name: MANTI independent CPU market benchmark
 on:
   pull_request:
-    paths: ['benchmarks/cpu_market/**', '.github/workflows/cpu-market.yml']
+    paths: ['benchmarks/cpu_market/**', 'backends/geometry/v89/**', '.github/workflows/cpu-market.yml']
 permissions:
   contents: read
 jobs:

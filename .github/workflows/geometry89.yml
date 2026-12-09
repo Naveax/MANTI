@@ -1,0 +1,19 @@
+name: MANTI V89 bounded native geometry
+on:
+  pull_request:
+    paths: ['backends/geometry/v89/**', 'backends/geometry/v71/**', '.github/workflows/geometry89.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev libboost-dev
+      - run: cmake -S backends/geometry/v89 -B build-v89 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v89 --parallel 2
+      - run: ctest --test-dir build-v89 -V
