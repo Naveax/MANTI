@@ -10,7 +10,7 @@ target_include_directories(manti_dag97 INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}" "
 target_link_libraries(manti_dag97 INTERFACE "${GMPXX_LIBRARY}" "${GMP_LIBRARY}")
 option(MANTI_SANITIZE "Enable address and undefined sanitizers" OFF)
 if(MANTI_SANITIZE)
-  target_compile_options(manti_dag97 INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_compile_options(manti_dag97 INTERFACE -g -fsanitize=address,undefined -fno-omit-frame-pointer)
   target_link_options(manti_dag97 INTERFACE -fsanitize=address,undefined)
 endif()
 if(BUILD_TESTING)

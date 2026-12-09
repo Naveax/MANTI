@@ -11,7 +11,8 @@ struct Result{Rows outputs;Stats stats;};
 inline bool integer(mpq_srcptr q)noexcept{return mpz_cmp_ui(mpq_denref(q),1)==0;}
 inline void assign(mpq_ptr dst,mpq_srcptr src){
     if(mpz_sgn(mpq_denref(src))==0)throw std::domain_error("zero denominator");
-    mpq_set(dst,src);if(!integer(dst))mpq_canonicalize(dst);
+    if(dst!=src){mpz_set(mpq_numref(dst),mpq_numref(src));mpz_set(mpq_denref(dst),mpq_denref(src));}
+    if(!integer(dst))mpq_canonicalize(dst);
 }
 inline void operate(Op op,mpq_ptr dst,mpq_srcptr a,mpq_srcptr b,Stats& s){
     if(op==Op::div&&mpz_sgn(mpq_numref(b))==0)throw std::domain_error("division by zero");
