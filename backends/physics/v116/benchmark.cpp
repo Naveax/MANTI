@@ -22,7 +22,8 @@ int main(){
             {"v111_delta",[&]{return prior.update(p,64,manti::physics111::Mode::delta).force;}},
             {"v111_adaptive",[&]{return prior_adaptive.update(p,64).force;}},
             {"v116_patched",[&]{return indexed.update(p,64,Mode::patched).force;}},
-            {"v115_adaptive",[&]{return adaptive.update(p,64).force;}}};
+            {"v116_adaptive",[&]{return adaptive.update(p,64).force;}},
+            {"v116_rebuild_index",[&]{return rebuilt.update(p,64,Mode::rebuild_index).force;}}};
         std::vector<unsigned> order(routes.size());std::iota(order.begin(),order.end(),0);
         for(unsigned rep=0;rep<10;++rep){
             for(unsigned k=0;k<d;++k)p[(rep*13+k)%n].x+=motion?65:1;
