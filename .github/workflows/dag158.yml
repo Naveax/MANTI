@@ -1,0 +1,38 @@
+name: MANTI V158 compact native instruction tape
+on:
+  pull_request:
+    paths: ['backends/dag/v158/**', 'backends/dag/v156/**', 'backends/dag/v109/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag158.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v158 -B build-v158 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v158 --parallel 2
+      - run: ctest --test-dir build-v158 -V --output-on-failure
+      - run: python3 backends/dag/v158/test_audit.py
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v158/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v158/bench158 | tee evidence/raw.csv
+          python3 backends/dag/v158/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v158-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
