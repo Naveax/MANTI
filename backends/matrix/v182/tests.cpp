@@ -60,8 +60,8 @@ int main(){
     ck(multiply(q,qa,qb,t,true,false)==oracle(q,qa,qb)&&t.fractional_rows==1,"genuine fractional");
     Shape d{3,3,1};Values da{1,0,0,0,1,0,0,0,1},db{1,2,3};
     ck(multiply(d,da,db,t,true,false)==oracle(d,da,db)&&t.early_reject==1,"nonzero minor");
-    Shape w{3,3,2};Values wa{1048576,1048575,1,1048575,-1048576,2,1,1048576,-1},wb{1,2,3,4,5,6};
-    ck(multiply(w,wa,wb,t,true,false)==oracle(w,wa,wb),"wide coefficients control");
+    Shape w{3,2,2};Values wa{1048576,1048575,1048575,-1048576,1048576,0},wb{1048576,1048576,1048576,-1048576};
+    ck(multiply(w,wa,wb,t,true,false)==oracle(w,wa,wb)&&t.rank==2&&t.wide_rows>=1,"forced signed128 reconstruction");
     Stats sentinel;sentinel.rank=99;sentinel.products=77;
     try{multiply({2,2,2},{1,1,1,INT64_MIN},{0,0,0,0},sentinel,true,false);throw std::logic_error("invalid accepted");}catch(const std::range_error&){}
     ck(sentinel.rank==99&&sentinel.products==77,"transaction");
