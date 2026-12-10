@@ -1,7 +1,7 @@
 name: MANTI V175 wide numerator word denominator rational normalization
 on:
   pull_request:
-    paths: ['backends/dag/v175/**', 'backends/dag/v159/**', 'backends/dag/v158/**', 'backends/dag/v156/**', 'backends/dag/v109/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag175.yml']
+    paths: ['backends/dag/v175/**', 'backends/dag/v160/**', 'backends/dag/v159/**', 'backends/dag/v158/**', 'backends/dag/v156/**', 'backends/dag/v109/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag175.yml']
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
       - run: cmake -S backends/dag/v175 -B build-v175 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v175 --parallel 2
-      - run: ctest --test-dir build-v175 -V --output-on-failure
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v175 -V --output-on-failure | tee evidence/tests.txt
       - run: python3 backends/dag/v175/test_audit.py
       - if: matrix.sanitize == 'OFF'
         shell: bash
