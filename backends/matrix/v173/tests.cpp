@@ -3,7 +3,8 @@
 #include <random>
 #include <iostream>
 using namespace manti::matrix173;
-void ck(bool ok){if(!ok)throw std::runtime_error("V173 parity");}
+void ck(bool ok,const char* label){if(!ok)throw std::runtime_error(label);}
+void eq(const Values& got,const Values& want,const char* route){if(got!=want){auto i=std::mismatch(got.begin(),got.end(),want.begin()).first-got.begin();std::cerr<<route<<" mismatch at "<<i<<" got="<<(i<got.size()?got[i]:0)<<" expected="<<(i<want.size()?want[i]:0)<<"\n";throw std::runtime_error(route);}}
 Values oracle(Shape s,const Values& a,const Values& b){
     Values c(s.m*s.n);
     for(std::size_t i=0;i<s.m;++i)for(std::size_t j=0;j<s.n;++j){
@@ -23,16 +24,16 @@ int main(){
         for(auto& x:a)x=sign?((rng()&1)?mag:-mag):mag;
         for(auto& x:b)x=sign?((rng()&1)?mag:-mag):-mag;
         auto want=oracle(s,a,b);unsigned x=0,y=0,z=0;
-        ck(multiply<2>(s,a,b,true,x)==want);
-        ck(multiply<4>(s,a,b,true,y)==want);
-        ck(multiply<4>(s,a,b,false,z)==want);
-        ck(blas_full(s,a,b)==want);ck(z!=12);
+        try{eq(multiply<2>(s,a,b,true,x),want,"matched2");
+        eq(multiply<4>(s,a,b,true,y),want,"four4");
+        eq(multiply<4>(s,a,b,false,z),want,"scalar4");
+        eq(blas_full(s,a,b),want,"OpenBLAS");ck(z!=12,"scalar ISA");
         const bool four=manti::matrix172::avx2_available()&&m>=4&&n>=8&&k>=2&&mag<=32767&&I(k/2)*2*mag*mag<=INT32_MAX;
-        ck((y==12)==four);actual4+=y==12;++cases;
+        ck((y==12)==four,"four-row ISA");actual4+=y==12;++cases;}catch(const std::exception& e){std::cerr<<"m="<<m<<" n="<<n<<" k="<<k<<" mag="<<mag<<" sign="<<sign<<" isa="<<x<<","<<y<<","<<z<<" error="<<e.what()<<"\n";throw;}
     }
     unsigned isa=0;for(int mode=0;mode<2;++mode){
         try{if(mode) multiply<4>({1,1,1},{(I(1)<<20)+1},{1},true,isa);else multiply<4>({0,1,1},{},{1},true,isa);throw std::logic_error("invalid accepted");}
-        catch(const std::invalid_argument&){ck(mode==0);}catch(const std::range_error&){ck(mode==1);}
+        catch(const std::invalid_argument&){ck(mode==0,"shape rejection");}catch(const std::range_error&){ck(mode==1,"value rejection");}
     }
-    ck(cases==2450);std::cout<<"GMP_cases="<<cases<<" actual_four_row="<<actual4<<"\n";
+    ck(cases==2450,"case count");std::cout<<"GMP_cases="<<cases<<" actual_four_row="<<actual4<<"\n";
 }

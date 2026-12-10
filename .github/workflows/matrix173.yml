@@ -23,7 +23,11 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libopenblas-dev
       - run: cmake -S backends/matrix/v173 -B build-v173 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v173 --parallel 2
-      - run: ctest --test-dir build-v173 -V --output-on-failure
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v173 -V --output-on-failure | tee evidence/tests.txt
       - if: matrix.sanitize == 'OFF'
         shell: bash
         run: |
