@@ -1,0 +1,44 @@
+name: MANTI V173 four-row exact matrix and OpenBLAS control
+on:
+  pull_request:
+    paths: ['backends/matrix/v173/**', 'backends/matrix/v172/**', '.github/workflows/matrix173.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libopenblas-dev
+      - run: cmake -S backends/matrix/v173 -B build-v173 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v173 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v173 -V --output-on-failure | tee evidence/tests.txt
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev; cat build-v173/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v173/bench173 | tee evidence/raw.csv
+          python3 backends/matrix/v173/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v173-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
