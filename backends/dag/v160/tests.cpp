@@ -150,12 +150,18 @@ int main(){
     // End-to-end word path used, disabled path never counted, native
     // wide overflow continues through exact GMP as in previous tests.
     Builder rb;auto rx=rb.input(),ry=rb.input();
-    auto rv=rb.binary(Op::div,rb.binary(Op::add,rx,ry),rb.constant(6));
+    // V96 requires a strict arithmetic-count reduction; a single
+    // (x+y)/6 is correctly rejected (estimated 3 >= original 2).
+    auto rv=rb.binary(Op::add,rx,ry);
+    const auto six=rb.constant(6);
+    for(unsigned j=0;j<4;++j)rv=rb.binary(Op::div,rv,six);
     auto rp=Plan::compile(rb,{rv}),rc=Plan::compile(rb,{rv},{},true,true,true,false);
     ck(bool(rp)&&bool(rc));Session rw(rp),cw(rc);
     Rows rr{{2,4},{-7,3},{Q(1,3),Q(-1,5)},{0,0}};
     Stats re,ce;
-    ck(rw.evaluate(rr,&re)==cw.evaluate(rr,&ce));
+    auto actual_rows=rw.evaluate(rr,&re);ck(actual_rows==cw.evaluate(rr,&ce));
+    manti::dag66::Engine reference(rb,{rv});
+    for(std::size_t i=0;i<rr.size();++i){reference.reset(rr[i]);ck(actual_rows[i]==reference.outputs());}
     ck(re.native_reduced==rr.size()&&ce.native_reduced==0);
 #endif
     auto st=p->stats();ck(st.integer_slots<=st.integer_ops&&st.fraction_slots<=st.fraction_ops);
