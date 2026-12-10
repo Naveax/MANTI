@@ -11,7 +11,7 @@ template<unsigned R>
 inline Values multiply(Shape s,const Values& a,const Values& b,bool allow_avx2,unsigned& isa){
     static_assert(R==2 || R==4);
     manti::matrix172::validate(s,a,b);
-#if MANTI_MATRIX172_AVX2
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
     if(allow_avx2 && manti::matrix172::avx2_available() && s.k>=2 && s.n>=8){
         I ma=0,mb=0;
         for(auto v:a){I x=v<0?-v:v;if(x>32767)return manti::matrix166::outer_unchecked({s.m,s.k,s.n},a,b,true,isa);ma=std::max(ma,x);}
