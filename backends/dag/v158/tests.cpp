@@ -3,7 +3,8 @@
 #include <random>
 using namespace manti::dag158;
 using manti::dag66::Op;
-void ck(bool b){if(!b)throw std::runtime_error("V158 parity");}
+void check(bool b,int line){if(!b)throw std::runtime_error("V158 parity line "+std::to_string(line));}
+#define ck(expr) check((expr),__LINE__)
 int main(){
     std::mt19937_64 rng(1020102);std::size_t checks=0,plans=0,rejects=0,native=0,gmp=0;
     mpz_class huge=1;huge<<=240;
@@ -86,7 +87,13 @@ int main(){
         nw.clear_inputs();fw.clear_inputs();checks+=9;
     }
 #endif
-    ck(layout.native_slots<=2);
+    // The denominator constant 1 remains pinned while the accumulator
+    // and the current addend are live: three slots, not two.
+    ck(layout.native_slots==3);
+#if defined(__SIZEOF_INT128__)
+    Workspace chain(layout);chain.prepare_inputs();
+    ck(chain.native({Q(7)}));ck(chain.output(0,true)==Q(2087));
+#endif
     std::cout<<"chain_native_slots="<<layout.native_slots<<" chain_native_nodes="<<layout.program.nodes.size()<<"\n";
     auto st=p->stats();ck(st.integer_slots<=st.integer_ops&&st.fraction_slots<=st.fraction_ops);
     std::cout<<"chain_slots="<<layout.slots<<" chain_ops=64\n";
