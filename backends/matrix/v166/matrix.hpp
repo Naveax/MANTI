@@ -214,8 +214,9 @@ public:
         const bool packed_route=mode==Mode::packed_scalar_screened||mode==Mode::packed_auto_screened;
         const bool packed_auto=mode==Mode::packed_auto_screened;
         const bool outer_route=mode==Mode::outer_scalar_screened||mode==Mode::outer_auto_screened;
+        const bool outer_auto=mode==Mode::outer_auto_screened;
         auto rebuild=[&](){
-            if(outer_route)return outer_unchecked(s,a,b,mode==Mode::outer_auto_screened,out.stats.packed_isa);
+            if(outer_route)return outer_unchecked(s,a,b,outer_auto,out.stats.packed_isa);
             return packed_route?packed_unchecked(s,a,b,packed_auto,out.stats.packed_isa):full_unchecked(s,a,b);
         };
         const auto dense=std::uint64_t(s.m)*s.k*s.n;
