@@ -7,6 +7,7 @@
 #include "../v169/matrix.hpp"
 #include "../v170/matrix.hpp"
 #include "../v171/matrix.hpp"
+#include "../v173/matrix.hpp"
 #include <chrono>
 #include <random>
 #include <numeric>
@@ -28,10 +29,12 @@ Values run(unsigned r,Shape s,const Values& a,const Values& b,Stats& st){
     case 15:return matrix171::chunk({s.m,s.k,s.n},a,b,true,isa);
     case 16:return matrix171::columns({s.m,s.k,s.n},a,b,true,isa);
     case 17:case 18:return matrix172::paired(s,a,b,true,r==18,isa);
-    case 19:return eigen_full(s,a,b);
-    case 20:return flint_full(s,a,b);
-    case 21:return blas_full(s,a,b);
-    case 22:return multiply(s,a,b,st,true);
+    case 19:return matrix173::multiply<2>(s,a,b,true,isa);
+    case 20:return matrix173::multiply<4>(s,a,b,true,isa);
+    case 21:return eigen_full(s,a,b);
+    case 22:return flint_full(s,a,b);
+    case 23:return blas_full(s,a,b);
+    case 24:return multiply(s,a,b,st,true);
     default:throw std::logic_error("route");
     }
 }
@@ -48,7 +51,7 @@ int main(){
         for(std::size_t j=nc;j<n;++j)for(std::size_t k=0;k<n;++k)b[k*n+j]=b[k*n+j%nc];
         auto expected=manti::matrix172::full(s,a,b);
         for(unsigned rep=0;rep<10;++rep){
-            std::array<unsigned,23> routes{};std::iota(routes.begin(),routes.end(),0);std::shuffle(routes.begin(),routes.end(),order);
+            std::array<unsigned,25> routes{};std::iota(routes.begin(),routes.end(),0);std::shuffle(routes.begin(),routes.end(),order);
             for(auto r:routes){Stats st;auto start=std::chrono::steady_clock::now();auto out=run(r,s,a,b,st);
                 auto ns=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-start).count();
                 if(out!=expected)throw std::runtime_error("parity route "+std::to_string(r));

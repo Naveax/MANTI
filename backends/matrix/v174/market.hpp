@@ -2,6 +2,7 @@
 #include "matrix.hpp"
 #include <Eigen/Dense>
 #include <flint/flint.h>
+#include <flint/fmpz.h>
 #include <flint/fmpz_mat.h>
 #include <cblas.h>
 #include <cmath>
