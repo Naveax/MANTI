@@ -1,0 +1,38 @@
+name: MANTI V156 destructive last-use GMP slots
+on:
+  pull_request:
+    paths: ['backends/dag/v156/**', 'backends/dag/v109/**', 'backends/dag/v102/**', 'backends/dag/v96/**', 'backends/dag/v88/**', 'backends/dag/v66/**', 'backends/dag/v69/**', '.github/workflows/dag156.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/dag/v156 -B build-v156 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v156 --parallel 2
+      - run: ctest --test-dir build-v156 -V --output-on-failure
+      - run: python3 backends/dag/v156/test_audit.py
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v156/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v156/bench156 | tee evidence/raw.csv
+          python3 backends/dag/v156/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v156-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
