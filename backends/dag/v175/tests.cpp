@@ -185,7 +185,7 @@ int main(){
     for(unsigned i=0;i<4096;++i){
         W num=(W(1)<<96)+W(norm_rng());if(i&1)num=-num;if(i%11==0)num=low175;
         W den=W(norm_rng());if(i%7==0)den=1;if(den==0)den=1;if(i&2)den=-den;
-        Q actual(7,11),expected;dag102::set_w(mpq_numref(expected.get_mpq_t()),num);dag102::set_w(mpq_denref(expected.get_mpq_t()),den);expected.canonicalize();
+        Q actual(7,11),expected;manti::dag102::set_w(mpq_numref(expected.get_mpq_t()),num);manti::dag102::set_w(mpq_denref(expected.get_mpq_t()),den);expected.canonicalize();
         const bool eligible=magnitude(num)>std::numeric_limits<unsigned long>::max()&&magnitude(den)<=std::numeric_limits<unsigned long>::max();
         ck(reduce_wide_word(actual.get_mpq_t(),num,den)==eligible);
         if(eligible){ck(actual==expected);++wide_cases;}else ck(actual==Q(7,11));
