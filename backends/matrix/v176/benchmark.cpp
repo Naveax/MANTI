@@ -1,0 +1,82 @@
+#include "matrix.hpp"
+#include "../v174/market.hpp"
+#include "../v161/matrix.hpp"
+#include "../v162/matrix.hpp"
+#include "../v165/matrix.hpp"
+#include "../v167/matrix.hpp"
+#include "../v168/matrix.hpp"
+#include "../v169/matrix.hpp"
+#include "../v170/matrix.hpp"
+#include "../v171/matrix.hpp"
+#include "../v173/matrix.hpp"
+#include <chrono>
+#include <random>
+#include <numeric>
+#include <iostream>
+using namespace manti::matrix174;
+Values run(unsigned r,Shape s,const Values& a,const Values& b,manti::matrix176::Stats& st){
+    using namespace manti;unsigned isa=0;
+    switch(r){
+    case 0:return matrix161::full({s.m,s.k,s.n},a,b);
+    case 1:return matrix161::transposed({s.m,s.k,s.n},a,b);
+    case 2:return matrix162::blocked({s.m,s.k,s.n},a,b);
+    case 3:case 4:return matrix165::packed({s.m,s.k,s.n},a,b,r==4,isa);
+    case 5:case 6:return matrix167::narrow({s.m,s.k,s.n},a,b,r==6,isa);
+    case 7:case 8:return matrix166::outer({s.m,s.k,s.n},a,b,r==8,isa);
+    case 9:case 10:return matrix168::unified({s.m,s.k,s.n},a,b,r==10,isa);
+    case 11:case 12:return matrix169::lane_dot({s.m,s.k,s.n},a,b,r==12,isa);
+    case 13:return matrix170::lane_dot({s.m,s.k,s.n},a,b,true,isa);
+    case 14:return matrix170::chunk({s.m,s.k,s.n},a,b,true,isa);
+    case 15:return matrix171::chunk({s.m,s.k,s.n},a,b,true,isa);
+    case 16:return matrix171::columns({s.m,s.k,s.n},a,b,true,isa);
+    case 17:case 18:return matrix172::paired(s,a,b,true,r==18,isa);
+    case 19:return matrix173::multiply<2>(s,a,b,true,isa);
+    case 20:return matrix173::multiply<4>(s,a,b,true,isa);
+    case 21:return eigen_full(s,a,b);
+    case 22:return flint_full(s,a,b);
+    case 23:return blas_full(s,a,b);
+    case 24:{Stats q;auto c=multiply(s,a,b,q,true);st.rows=q.rows;st.cols=q.cols;st.products=q.products;st.isa=q.isa;return c;}
+    case 25:return matrix176::multiply(s,a,b,st,true,false);
+    case 26:return matrix176::multiply(s,a,b,st,true,true);
+    default:throw std::logic_error("route");
+    }
+}
+int main(){
+    Eigen::setNbThreads(1);flint_set_num_threads(1);
+    std::mt19937_64 rng(1740201),order(1740202),fresh(1760201);
+    std::cout<<"n,profile,route,rep,ns,rows,cols,products,isa,mode,checks,probes,exhausted\n";
+    for(std::size_t n:{16u,64u,128u,256u})for(unsigned p=0;p<20;++p){
+        Shape s{n,n,n};Values a(n*n),b(n*n);const I mag=(p<12?p>=6:p>=16)?I(1)<<20:63;auto& gen=p<12?rng:fresh;
+        for(auto& x:a)x=I(gen()%(2*mag+1))-mag;for(auto& x:b)x=I(gen()%(2*mag+1))-mag;
+        if(p<12){unsigned mode=p%6;std::size_t nr=mode==1?1:mode==3?4:mode==4?n/2:mode==5?4:n;
+        std::size_t nc=mode==2?1:mode==3?4:mode==4?n/2:mode==5?n/2:n;
+        for(std::size_t i=nr;i<n;++i)std::copy_n(a.data()+(i%nr)*n,n,a.data()+i*n);
+        for(std::size_t j=nc;j<n;++j)for(std::size_t k=0;k<n;++k)b[k*n+j]=b[k*n+j%nc];
+         }else{
+            auto mode=(p-12)%4;
+            if(mode==0){
+                for(std::size_t i=n/4;i<n;++i)std::copy_n(a.data()+(i%(n/4))*n,n,a.data()+i*n);
+                for(std::size_t j=n/4;j<n;++j)for(std::size_t k=0;k<n;++k)b[k*n+j]=b[k*n+j%(n/4)];
+                std::vector<std::size_t> perm(n);std::iota(perm.begin(),perm.end(),0);std::shuffle(perm.begin(),perm.end(),fresh);
+                auto copy=a;for(std::size_t i=0;i<n;++i)std::copy_n(copy.data()+perm[i]*n,n,a.data()+i*n);
+                std::shuffle(perm.begin(),perm.end(),fresh);copy=b;
+                for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)b[i*n+j]=copy[i*n+perm[j]];
+            }else if(mode==1){
+                std::fill(a.begin(),a.end(),0);std::fill(b.begin(),b.end(),0);
+                for(std::size_t i=0;i<n;++i){a[i*n+n-2]=I(i);b[(n-2)*n+i]=I(i);}
+            }else if(mode==2){
+                for(std::size_t i=7;i<n;i+=8)std::copy_n(a.data()+(i-1)*n,n,a.data()+i*n);
+            }else{std::fill(a.begin(),a.end(),0);std::fill(b.begin(),b.end(),0);}
+        }
+        auto expected=manti::matrix172::full(s,a,b);
+        for(unsigned rep=0;rep<10;++rep){
+            std::array<unsigned,27> routes{};std::iota(routes.begin(),routes.end(),0);std::shuffle(routes.begin(),routes.end(),order);
+            for(auto r:routes){manti::matrix176::Stats st;auto start=std::chrono::steady_clock::now();auto out=run(r,s,a,b,st);
+                auto ns=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-start).count();
+                if(out!=expected)throw std::runtime_error("parity route "+std::to_string(r));
+                if(rep)std::cout<<n<<','<<p<<','<<r<<','<<rep-1<<','<<ns<<','<<st.rows<<','<<st.cols<<','<<st.products<<','<<st.isa<<','<<st.mode<<','<<st.checks<<','<<st.probes<<','<<st.exhausted<<'\n';
+            }
+        }
+    }
+    std::cout<<"ALL_PARITY_PASS\n";
+}
