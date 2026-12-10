@@ -6,7 +6,8 @@
 #include <string>
 #include <array>
 using namespace manti::physics155;
-void ck(bool b){if(!b)throw std::runtime_error("V155 parity");}
+void check(bool b,int line){if(!b)throw std::runtime_error("V155 parity at line "+std::to_string(line));}
+#define ck(expr) check((expr),__LINE__)
 // Independent arbitrary precision force oracle; not the production pair function.
 Points oracle(const Points& p,I r){
     std::vector<std::array<mpz_class,3>> sums(p.size());
@@ -64,7 +65,7 @@ int main(){
     }
     // Large offset across the entire legal world, then local overflow.
     // The world input remains legal. Rebase exactly, do not clamp or wrap.
-    const I L=cuda58::coordinate_limit;
+    const I L=manti::cuda58::coordinate_limit;
     for(I sign:{I(-1),I(1)}){
         Session s;Points p(32);
         for(unsigned i=0;i<p.size();++i)p[i]={sign*(L-I(i)-1),0,0};
