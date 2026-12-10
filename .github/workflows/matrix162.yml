@@ -1,0 +1,38 @@
+name: MANTI V162 exact structured matrix shifts
+on:
+  pull_request:
+    paths: ['backends/matrix/v162/**', 'backends/matrix/v161/**', '.github/workflows/matrix162.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev
+      - run: cmake -S backends/matrix/v162 -B build-v162 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v162 --parallel 2
+      - run: ctest --test-dir build-v162 -V --output-on-failure
+      - run: python3 backends/matrix/v162/test_audit.py
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; cat build-v162/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v162/bench162 | tee evidence/raw.csv
+          python3 backends/matrix/v162/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v162-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
