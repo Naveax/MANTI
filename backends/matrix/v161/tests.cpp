@@ -1,0 +1,58 @@
+#include "matrix.hpp"
+#include <gmpxx.h>
+#include <iostream>
+#include <random>
+#include <string>
+using namespace manti::matrix161;
+void check(bool b,int line){if(!b)throw std::runtime_error("V161 parity line "+std::to_string(line));}
+#define ck(expr) check((expr),__LINE__)
+Values oracle(Shape s,const Values& a,const Values& b){
+    Values c;
+    for(std::size_t i=0;i<s.m;++i)for(std::size_t j=0;j<s.n;++j){
+        mpz_class sum=0;
+        for(std::size_t k=0;k<s.k;++k)sum+=mpz_class(std::to_string(a[i*s.k+k]))*mpz_class(std::to_string(b[k*s.n+j]));
+        c.push_back(std::stoll(sum.get_str()));
+    }
+    return c;
+}
+int main(){
+    std::mt19937_64 rng(1610101);std::uint64_t checks=0,rejects=0,delta_cases=0,zero_cases=0;
+    for(auto s:{Shape{1,1,1},Shape{3,7,5},Shape{17,9,13},Shape{32,31,16},Shape{1,512,2},Shape{2,512,1}}){
+        Values a(s.m*s.k),b(s.k*s.n);
+        Session rebuild,affected,delta,adaptive;
+        for(unsigned f=0;f<48;++f){
+            if(!f||f%8==7){
+                for(auto& x:a)x=(rng()&1)?limit:-limit;
+                for(auto& x:b)x=(rng()&1)?limit:-limit;
+            }else if(f%8==1)a[rng()%a.size()]=I(rng()%41)-20;
+            else if(f%8==2)b[rng()%b.size()]=I(rng()%41)-20;
+            else if(f%8==3){auto k=rng()%s.k;a[k]=-a[k];b[k*s.n]=-b[k*s.n];}
+            else if(f%8==4){auto k=rng()%s.k;for(std::size_t i=0;i<s.m;++i)a[i*s.k+k]=0;}
+            else if(f%8==5){auto j=rng()%s.n;for(std::size_t k=0;k<s.k;++k)b[k*s.n+j]=0;}
+            const auto expected=oracle(s,a,b);
+            ck(full(s,a,b)==expected&&transposed(s,a,b)==expected);
+            ck(rebuild.update(s,a,b,Mode::rebuild).values==expected);
+            auto af=affected.update(s,a,b,Mode::affected),de=delta.update(s,a,b,Mode::delta),ad=adaptive.update(s,a,b);
+            ck(af.values==expected&&de.values==expected&&ad.values==expected);
+            if(f){ck(de.stats.products==de.stats.changes_a*s.n+de.stats.changes_b*s.m);++delta_cases;}
+            if(f%8==6){ck(de.stats.products==0&&af.stats.products==0);++zero_cases;}
+            checks+=6*expected.size();
+            de.values[0]=123;
+            ck(delta.update(s,a,b,Mode::delta).values==expected);
+            if(f%8==3){
+                auto bad=a;bad[0]=limit+1;
+                try{delta.update(s,bad,b);throw std::logic_error("bad value");}catch(const std::range_error&){++rejects;}
+                ck(delta.update(s,a,b,Mode::delta).values==expected);
+                try{delta.update(s,{},b);throw std::logic_error("bad size");}catch(const std::invalid_argument&){++rejects;}
+            }
+        }
+        auto other=Shape{2,3,4};Values x(6,limit),y(12,-limit);
+        ck(delta.update(other,x,y).values==oracle(other,x,y));
+    }
+    Session s;
+    try{s.update({0,1,1},{},{1});throw std::logic_error("zero dimension");}catch(const std::invalid_argument&){++rejects;}
+    try{s.update({513,1,1},{},{1});throw std::logic_error("dimension");}catch(const std::invalid_argument&){++rejects;}
+    try{s.update({1,1,1},{1},{1},static_cast<Mode>(99));throw std::logic_error("mode");}catch(const std::invalid_argument&){++rejects;}
+    ck(s.update({1,1,1},{2},{3}).values==Values{6});
+    std::cout<<"checks="<<checks<<" delta_cases="<<delta_cases<<" unchanged_cases="<<zero_cases<<" rejects="<<rejects<<"\n";
+}
