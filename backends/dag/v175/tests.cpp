@@ -3,7 +3,7 @@
 #include <random>
 using namespace manti::dag175;
 using manti::dag66::Op;
-void check(bool b,int line){if(!b)throw std::runtime_error("V160 parity line "+std::to_string(line));}
+void check(bool b,int line){if(!b)throw std::runtime_error("V175 parity line "+std::to_string(line));}
 #define ck(expr) check((expr),__LINE__)
 int main(){
     std::mt19937_64 rng(1020102);std::size_t checks=0,plans=0,rejects=0,native=0,gmp=0;
@@ -194,9 +194,18 @@ int main(){
 #endif
     for(unsigned kind=0;kind<3;++kind)for(unsigned i=0;i<128;++i){
         Q x(long(i)-64,1+i%7),y(2-long(i),1+i%11);
+        x.canonicalize();y.canonicalize();
         if(i%2==0)x+=Q(huge);Q expected=(x*y+4095*(Q(1,3)-2*y))/4096;
         if(kind==1)expected*=x+y;if(kind==2)expected+=x*x*y*y;
-        ck(direct_integer_formula(x,y,kind)==expected);++norm_cases;
+        auto actual=direct_integer_formula(x,y,kind);
+        if(actual!=expected){std::cerr<<"formula kind="<<kind<<" case="<<i<<" x="<<x<<" y="<<y<<" got="<<actual<<" expected="<<expected<<'\n';}
+        ck(actual==expected);
+        Q rx=x,ry=y;
+        mpz_mul_si(mpq_numref(rx.get_mpq_t()),mpq_numref(rx.get_mpq_t()),-6);
+        mpz_mul_si(mpq_denref(rx.get_mpq_t()),mpq_denref(rx.get_mpq_t()),-6);
+        mpz_mul_ui(mpq_numref(ry.get_mpq_t()),mpq_numref(ry.get_mpq_t()),10);
+        mpz_mul_ui(mpq_denref(ry.get_mpq_t()),mpq_denref(ry.get_mpq_t()),10);
+        ck(direct_integer_formula(rx,ry,kind)==expected);++norm_cases;
     }
     Q zero_den(7,11);mpz_set_ui(mpq_denref(zero_den.get_mpq_t()),0);ck(!reduce_gmp_word(zero_den.get_mpq_t()));
     std::cout<<"wide_word_cases="<<wide_cases<<" gmp_word_cases="<<gmp_cases<<" direct_formula_cases="<<norm_cases<<"\n";
