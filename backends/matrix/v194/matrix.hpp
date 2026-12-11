@@ -42,45 +42,66 @@ struct Stats {
 // Signed64 accumulators are exact: every output has <= 512 products of
 // magnitude <= 2^40, so the sum has magnitude <= 2^49.
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+template<unsigned R>
 __attribute__((target("avx2")))
-inline void wide32_avx2(Shape s,const Values& a,
-                       const std::vector<std::int32_t>& b,Values& out){
-    for(std::size_t i=0;i<s.m;++i){
-        std::size_t j=0;
-        for(;j+8<=s.n;j+=8){
-            __m256i even=_mm256_setzero_si256();
-            __m256i odd=_mm256_setzero_si256();
-            for(std::size_t k=0;k<s.k;++k){
+inline void wide32_tile(Shape s,const Values& a,
+                        const std::vector<std::int32_t>& b,
+                        Values& out,std::size_t i){
+    static_assert(R>=1 && R<=4,"wide tile rows");
+    std::size_t j=0;
+    for(;j+8<=s.n;j+=8){
+        __m256i even[R],odd[R];
+        for(unsigned row=0;row<R;++row){
+            even[row]=_mm256_setzero_si256();
+            odd[row]=_mm256_setzero_si256();
+        }
+        for(std::size_t k=0;k<s.k;++k){
+            // One B memory load serves R independent A rows.
+            const auto y=_mm256_loadu_si256(
+                reinterpret_cast<const __m256i*>(
+                    b.data()+k*s.n+j));
+            const auto y_odd=_mm256_srli_epi64(y,32);
+            for(unsigned row=0;row<R;++row){
                 const auto x=_mm256_set1_epi32(
-                    static_cast<std::int32_t>(a[i*s.k+k]));
-                const auto y=_mm256_loadu_si256(
-                    reinterpret_cast<const __m256i*>(
-                        b.data()+k*s.n+j));
-                even=_mm256_add_epi64(even,
+                    static_cast<std::int32_t>(
+                        a[(i+row)*s.k+k]));
+                even[row]=_mm256_add_epi64(even[row],
                     _mm256_mul_epi32(x,y));
-                odd=_mm256_add_epi64(odd,
+                odd[row]=_mm256_add_epi64(odd[row],
                     _mm256_mul_epi32(_mm256_srli_epi64(x,32),
-                                     _mm256_srli_epi64(y,32)));
+                                     y_odd));
             }
-            // Interleave 64-bit even/odd accumulators without a stack
-            // scratch array, preserving order 0..7 exactly.
-            const auto lo=_mm256_unpacklo_epi64(even,odd);
-            const auto hi=_mm256_unpackhi_epi64(even,odd);
+        }
+        for(unsigned row=0;row<R;++row){
+            const auto lo=_mm256_unpacklo_epi64(even[row],odd[row]);
+            const auto hi=_mm256_unpackhi_epi64(even[row],odd[row]);
             const auto first=_mm256_permute2x128_si256(lo,hi,0x20);
             const auto second=_mm256_permute2x128_si256(lo,hi,0x31);
-            I* dst=out.data()+i*s.n+j;
+            I* dst=out.data()+(i+row)*s.n+j;
             _mm256_storeu_si256(
                 reinterpret_cast<__m256i*>(dst),first);
             _mm256_storeu_si256(
                 reinterpret_cast<__m256i*>(dst+4),second);
         }
-        for(;j<s.n;++j){
+    }
+    for(;j<s.n;++j)
+        for(unsigned row=0;row<R;++row){
             I sum=0;
             for(std::size_t k=0;k<s.k;++k)
-                sum+=a[i*s.k+k]*I(b[k*s.n+j]);
-            out[i*s.n+j]=sum;
+                sum+=a[(i+row)*s.k+k]*I(b[k*s.n+j]);
+            out[(i+row)*s.n+j]=sum;
         }
-    }
+}
+__attribute__((target("avx2")))
+inline void wide32_avx2(Shape s,const Values& a,
+                       const std::vector<std::int32_t>& b,Values& out){
+    std::size_t i=0;
+    for(;i+4<=s.m;i+=4)
+        wide32_tile<4>(s,a,b,out,i);
+    for(;i+2<=s.m;i+=2)
+        wide32_tile<2>(s,a,b,out,i);
+    for(;i<s.m;++i)
+        wide32_tile<1>(s,a,b,out,i);
 }
 #endif
 
