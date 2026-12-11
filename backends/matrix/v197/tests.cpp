@@ -107,9 +107,11 @@ int main(){
                 "V197 fresh A after reused B");
         ++cases;
     }
-    require(cases==1536&&zeros==192&&singletons==192&&
-            sparse&&legacy&&simd,
-            "V197 coverage");
+    // Other independent random fixtures may also have zero/singleton B,
+    // especially k=n=1. The required profiles establish a MINIMUM.
+    require(cases==1536&&zeros>=192&&singletons>=192&&
+            sparse>0&&legacy>0&&simd>0,
+            "V197 GMP coverage");
 
     Shape s{65,511,129};
     Values a(s.m*s.k),b(s.k*s.n,0);
