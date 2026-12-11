@@ -143,7 +143,7 @@ public:
            matrix172::avx2_available()){
             panel_avx2(s_,a,packed_b_,out);
             next.panel_avx2=true;
-            next.isa=39;
+            next.isa=41;
             accelerated=true;
         }
 #endif
