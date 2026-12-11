@@ -67,8 +67,8 @@ int main(){
         require(prepared.multiply(a,non_simd,false)==expected,
                 "GMP v192 explicit no-AVX2 parity");
         require(st.input_reads==a.size()&&
-                st.active_b_rows==prepared.classification().nonzero_b_rows&&
-                st.signature_classes==prepared.classification().signature_classes&&
+                st.sampled_nonzero_rows==prepared.classification().sampled_nonzero_rows&&
+                st.sampled_signature_classes==prepared.classification().sampled_signature_classes&&
                 st.products<=std::uint64_t(m)*k*n&&
                 st.right_payload_bytes==prepared.right_payload_bytes()&&
                 st.workspace_capacity_bytes==
@@ -164,6 +164,25 @@ int main(){
     try{PreparedRight bad({2,513,2},Values(1026,0));
         throw std::runtime_error("large B dimension accepted");}
     catch(const std::invalid_argument&){}
+
+    // The route classifier can miss nonzero rows and cannot validate every
+    // coordinate. Only the selected exact engine is allowed to decide.
+    Shape sampled_s{6,16,16};
+    Values sampled_b(sampled_s.k*sampled_s.n,0);
+    for(std::size_t k=0;k<sampled_s.k;++k)
+        sampled_b[k*sampled_s.n+3]=I(k+1);
+    Values sampled_a(sampled_s.m*sampled_s.k,7);
+    PreparedRight sampled(sampled_s,sampled_b);
+    require(sampled.classification().sampled_nonzero_rows==0,
+            "sample test must exercise unseen B columns");
+    Workspace sw;Stats ss;
+    sampled.multiply_into(sampled_a,sw,ss);
+    require(sampled.output(sw)==oracle(sampled_s,sampled_a,sampled_b),
+            "unsampled B nonzero columns must not be eliminated");
+    sampled_b[7]=INT64_MIN; // Not among the four sampled B columns.
+    try{PreparedRight invalid_unsampled(sampled_s,sampled_b);
+        throw std::runtime_error("invalid unsampled B accepted");}
+    catch(const std::range_error&){}
 
     Shape extreme_s{2,512,8};
     Values extreme_a(extreme_s.m*extreme_s.k,I(1)<<20);

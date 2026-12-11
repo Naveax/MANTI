@@ -15,9 +15,8 @@ using matrix191::Shape;
 enum class Route : unsigned { exact_reduction=0, cached_right=1 };
 
 struct Classification {
-    std::size_t nonzero_b_rows=0;
-    std::size_t signature_classes=0; // Hint only; collisions allowed.
-    bool cache_eligible=false;
+    std::size_t sampled_nonzero_rows=0;
+    std::size_t sampled_signature_classes=0; // Hint only; collisions allowed.
     Route selected=Route::cached_right;
 };
 struct Workspace {
@@ -26,16 +25,17 @@ struct Workspace {
 };
 struct Stats {
     Route route=Route::cached_right;
-    std::size_t active_b_rows=0, signature_classes=0, input_reads=0;
+    std::size_t sampled_nonzero_rows=0, sampled_signature_classes=0, input_reads=0;
     std::uint64_t products=0;
     unsigned isa=0;
     bool cache_used=false, output_reused=false, exact_reduction=false;
     std::size_t right_payload_bytes=0, workspace_capacity_bytes=0;
 };
 
-// V192 never materializes both B engines. The hash is solely a routing
-// estimate: V190 independently checks complete column equality. An
-// accidental hash collision can only choose a slower exact engine.
+// V192 never materializes both B engines. B structure is sampled only
+// for deterministic route admission. The selected engine then validates
+// ALL B. Hash collisions or unsampled nonzero values can affect speed,
+// but V190 alone may eliminate exact full-equality columns.
 class PreparedRight {
     using Engines=std::variant<matrix190::PreparedRight,
                                matrix191::PreparedRight>;
@@ -47,42 +47,54 @@ class PreparedRight {
         if(!s.m||!s.k||!s.n||s.m>512||s.k>512||s.n>512||
            b.size()!=s.k*s.n)
             throw std::invalid_argument("v192 B shape");
+        // Selection samples are NOT a correctness certificate. The selected
+        // V190 or V191 constructor validates every B cell and only V190's
+        // complete equality proof may merge columns.
         Classification c;
+        std::array<std::size_t,4> columns{}, rows{};
+        auto sample=[](std::size_t len,std::array<std::size_t,4>& into){
+            const std::array<std::size_t,4> candidate{
+                0,len/3,(2*len)/3,len-1
+            };
+            std::size_t count=0;
+            for(auto x:candidate)
+                if(std::find(into.begin(),into.begin()+count,x)==
+                   into.begin()+count)
+                    into[count++]=x;
+            return count;
+        };
+        const auto num_columns=sample(s.n,columns);
+        const auto num_rows=sample(s.k,rows);
+        for(std::size_t k=0;k<s.k;++k) {
+            bool observed_nonzero=false;
+            for(std::size_t j=0;j<num_columns;++j)
+                observed_nonzero|=(b[k*s.n+columns[j]]!=0);
+            c.sampled_nonzero_rows+=std::size_t(observed_nonzero);
+        }
         std::array<std::uint64_t,512> signatures{};
         std::fill_n(signatures.begin(),s.n,14695981039346656037ull);
-        I max_abs=0;
-        for(std::size_t k=0;k<s.k;++k) {
-            bool nonzero=false;
-            for(std::size_t j=0;j<s.n;++j) {
-                const I x=b[k*s.n+j];
-                if(x<-(I(1)<<20)||x>(I(1)<<20))
-                    throw std::range_error("v192 B value");
-                const I abs_x=x<0?-x:x;
-                max_abs=std::max(max_abs,abs_x);
-                nonzero|=(x!=0);
-                // Unsigned wrap is intentional. No equality claim relies
-                // on this signature, even in the collision case.
+        for(std::size_t t=0;t<num_rows;++t)
+            for(std::size_t j=0;j<s.n;++j){
+                const I x=b[rows[t]*s.n+j];
+                // Defined unsigned wrap; collisions can only misroute,
+                // never merge, eliminate or alter exact arithmetic.
                 signatures[j]^=std::uint64_t(x);
                 signatures[j]*=1099511628211ull;
             }
-            c.nonzero_b_rows+=std::size_t(nonzero);
-        }
         std::sort(signatures.begin(),signatures.begin()+s.n);
-        c.signature_classes=std::size_t(std::unique(
+        c.sampled_signature_classes=std::size_t(std::unique(
             signatures.begin(),signatures.begin()+s.n)-
             signatures.begin());
-        c.cache_eligible=c.nonzero_b_rows>1 && s.k>=2 && s.n>=8 &&
-            std::uint64_t(s.m)*s.k*s.n>32768 && max_abs<=32767;
         const bool strong_support=
-            std::uint64_t(c.nonzero_b_rows)*4<=s.k;
+            std::uint64_t(c.sampled_nonzero_rows)*4<=s.k;
         const bool strong_columns=
-            std::uint64_t(c.signature_classes)*4<=s.n;
+            std::uint64_t(c.sampled_signature_classes)*4<=s.n;
         const bool jointly_reduced=
-            std::uint64_t(c.nonzero_b_rows)*2<=s.k &&
-            std::uint64_t(c.signature_classes)*2<=s.n;
-        // All-zero and singleton supports are handled efficiently by
-        // V191 without hashing or reconstruction at multiply time.
-        c.selected=c.nonzero_b_rows>1 &&
+            std::uint64_t(c.sampled_nonzero_rows)*2<=s.k &&
+            std::uint64_t(c.sampled_signature_classes)*2<=s.n;
+        // Do not try to certify a zero/singleton B with samples. V191
+        // independently verifies and handles those exact cases.
+        c.selected=c.sampled_nonzero_rows>1 &&
             (strong_support||strong_columns||jointly_reduced)
             ?Route::exact_reduction:Route::cached_right;
         return c;
@@ -130,8 +142,8 @@ public:
             throw std::invalid_argument("v192 input aliases workspace");
         Stats next;
         next.route=cls_.selected;
-        next.active_b_rows=cls_.nonzero_b_rows;
-        next.signature_classes=cls_.signature_classes;
+        next.sampled_nonzero_rows=cls_.sampled_nonzero_rows;
+        next.sampled_signature_classes=cls_.sampled_signature_classes;
         next.right_payload_bytes=right_payload_bytes();
         if(cls_.selected==Route::exact_reduction) {
             matrix190::Stats inner;
