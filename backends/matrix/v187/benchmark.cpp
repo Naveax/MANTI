@@ -27,6 +27,17 @@ static Values route(unsigned id,Shape s,const Values& a,const Values& b,
         prepare_ns=std::chrono::duration_cast<std::chrono::nanoseconds>(end-start).count();
         Stats st;auto c=cold.multiply(b,st);rows=st.unique_rows;isa=st.isa;return c;
     }
+    if(id==8){manti::matrix186::Stats st;return manti::matrix186::multiply(s,a,b,st,true,false);}
+    if(id==9){manti::matrix176::Stats st;return manti::matrix176::multiply(s,a,b,st,true,false);}
+    if(id==10){manti::matrix176::Stats st;return manti::matrix176::multiply(s,a,b,st,true,true);}
+    if(id==11){manti::matrix177::Stats st;return manti::matrix177::multiply(s,a,b,st,true,true);}
+    if(id==12){manti::matrix178::Stats st;return manti::matrix178::multiply(s,a,b,st,true,true);}
+    if(id==13){manti::matrix179::Stats st;return manti::matrix179::multiply(s,a,b,st,true,false);}
+    if(id==14){manti::matrix179::Stats st;return manti::matrix179::multiply(s,a,b,st,true,true);}
+    if(id==15){unsigned x=0;return manti::matrix166::outer(s,a,b,true,x);}
+    if(id==16){unsigned x=0;return manti::matrix173::multiply<4>(s,a,b,true,x);}
+    if(id==17){manti::matrix183::Stats st;return manti::matrix183::multiply(s,a,b,st,true,true);}
+    if(id==18){manti::matrix180::Stats st;return manti::matrix180::multiply(s,a,b,st,true,false);}
     throw std::logic_error("route");
 }
 
@@ -59,7 +70,7 @@ int main(){
             }
             manti::matrix186::Stats baseline_stats;
             const Values expected=manti::matrix186::multiply(s,a,b,baseline_stats);
-            std::array<unsigned,8> order{0,1,2,3,4,5,6,7};
+            std::array<unsigned,19> order{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18};
             std::shuffle(order.begin(),order.end(),order_rng);
             for(auto r:order){
                 std::int64_t prepare_ns=0;std::size_t rows=0;unsigned isa=0;
