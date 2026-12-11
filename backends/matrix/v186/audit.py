@@ -1,8 +1,11 @@
 """Audit all V185 routes plus V184 and V186 in the same randomized run."""
-import csv,io,json,sys,math,statistics
+import csv,io,json,sys,math,statistics,runpy
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"v185"))
-from audit import audit as previous_audit
+
+# The V185 audit imports V183's module named "audit". Importing V185 as
+# "audit" would shadow that dependency and create a circular import.
+# Execute the prior auditor under its own module namespace instead.
+previous_audit=runpy.run_path(str(Path(__file__).resolve().parent.parent/"v185"/"audit.py"))["audit"]
 
 def audit(lines):
     reader=csv.reader(lines); header=next(reader,None)
