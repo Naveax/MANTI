@@ -5,7 +5,7 @@ from pathlib import Path
 
 HEADER=["n","profile","route","rep","ns","prepare_ns","rows","isa","stage"]
 SIZES=(16,64,128,256)
-ROUTES=8
+ROUTES=19
 REPEATS=9
 PROFILES=12
 
@@ -33,7 +33,7 @@ def audit(lines):
             key in samples or stage!=(0 if p<4 else 1 if p<8 else 2)):
             raise ValueError("invalid or duplicate sample")
         expected_rows=n if p<4 else (1,4,n//4,n//2,2,4,n//4,n//2)[p-4]
-        if r<6:
+        if r<6 or r>=8:
             if rows or prepare_ns or isa:raise ValueError("legacy metadata")
         else:
             if rows!=expected_rows or isa not in (1,3,11,12):
@@ -49,7 +49,7 @@ def audit(lines):
             med=[statistics.median(samples[n,p,r,k][0] for k in range(REPEATS))
                  for r in range(ROUTES)]
             cost=statistics.median(samples[n,p,7,k][1] for k in range(REPEATS))
-            control=min(med[:6])
+            control=min(med[:6]+med[8:])
             external=min(med[3:6])
             warm=med[6];cold=med[7]
             calls={}
