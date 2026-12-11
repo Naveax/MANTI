@@ -160,6 +160,22 @@ int main(){
         throw std::runtime_error("accepted large dimension");}
     catch(const std::invalid_argument&){}
 
+    // Small wide B cannot amortize a dedicated SIMD cache; it must be
+    // handled by the original exact narrow-prepared fallback instead.
+    Shape tiny{16,16,16};
+    Values tiny_a(tiny.m*tiny.k,I(1)<<20);
+    Values tiny_b(tiny.k*tiny.n);
+    for(std::size_t k=0;k<tiny.k;++k)
+        for(std::size_t j=0;j<tiny.n;++j)
+            tiny_b[k*tiny.n+j]=(I(1)<<20)-I(k*11+j*17);
+    PreparedRight small(tiny,tiny_b);
+    require(small.route()==Route::narrow_cached,
+            "tiny wide B must avoid unused SIMD cache");
+    Workspace tw;Stats ts;
+    small.multiply_into(tiny_a,tw,ts);
+    require(small.output(tw)==oracle(tiny,tiny_a,tiny_b),
+            "tiny mixed-wide fallback exact");
+
     // Explicitly hit the 32-bit AVX2 wide kernel at signed20 extremes,
     // odd inner dimension and non-multiple-of-eight column tail.
     Shape wide_s{16,511,129};

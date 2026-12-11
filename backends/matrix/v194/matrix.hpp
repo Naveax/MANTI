@@ -236,7 +236,11 @@ class PreparedRight {
         if(c.active_b_rows>1 &&
            (strong_support||strong_columns||both))
             c.chosen=Route::exact_reduction;
-        else if(c.active_b_rows>1 && c.max_b>32767)
+        // Wide32 SIMD has a fixed setup cost. For tiny matrices the
+        // proven V191/V176 scalar/packed fallback is preferable to a
+        // dense-wide int32 cache that can never enter the SIMD kernel.
+        else if(c.active_b_rows>1 && c.max_b>32767 &&
+                s.n>=8 && std::uint64_t(s.m)*s.k*s.n>=32768)
             c.chosen=Route::wide32_cached;
         else
             c.chosen=Route::narrow_cached;
