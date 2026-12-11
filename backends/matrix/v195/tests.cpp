@@ -195,7 +195,8 @@ int main(){
     for(std::size_t k=0;k<simd_s.k;++k)
         for(std::size_t j=0;j<simd_s.n;++j)
             simd_b[k*simd_s.n+j]=(k+(j%8))%3==0?
-                -(I(1)<<20)+I(j%8):I(1)<<20-I((k*11+j%8)%1021);
+                -(I(1)<<20)+I(j%8):
+                (I(1)<<20)-I((k*11+j%8)%1021);
     PreparedRight simd_engine(simd_s,simd_b);
     require(simd_engine.route()==Route::exact_compact_columns,
             "eight unique B columns must select compact path");
