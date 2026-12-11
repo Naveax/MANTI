@@ -59,7 +59,8 @@ public:
     std::size_t payload_bytes()const noexcept{
         return packed_b_.capacity()*sizeof(std::int32_t);
     }
-    void multiply_into(const Values& a,Values& out,Stats& st)const{
+    void multiply_into(const Values& a,Values& out,Stats& st,
+                       bool allow_avx2=true)const{
         if(&a==&out)throw std::invalid_argument("v198 tiny alias");
         if(a.size()!=s_.m*s_.k)
             throw std::invalid_argument("v198 tiny A shape");
@@ -75,6 +76,19 @@ public:
         next.products=std::uint64_t(s_.m)*s_.k*s_.n;
         next.reused_output=out.capacity()>=s_.m*s_.n;
         out.resize(s_.m*s_.n);
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+        if(allow_avx2&&s_.n>=8&&
+           std::uint64_t(s_.m)*s_.k*s_.n>=1024&&
+           matrix172::avx2_available()){
+            // Tiny tensors avoid all nested dispatch/packing, but the
+            // existing proven V194 signed64 AVX2 tile is much faster
+            // than a general scalar triple loop at 16x16.
+            matrix194::wide32_avx2(s_,a,packed_b_,out);
+            next.isa=38;
+            st=next;
+            return;
+        }
+#endif
         for(std::size_t i=0;i<s_.m;++i){
             I* dst=out.data()+i*s_.n;
             std::fill_n(dst,s_.n,I{0});
@@ -141,8 +155,7 @@ class PreparedRight {
             }
         }else if(c.active_b_rows>=2&&
                  c.active_b_rows<s.k&&
-                 std::uint64_t(c.active_b_rows)*8<=
-                     std::uint64_t(s.k)*7&&
+                 std::uint64_t(c.active_b_rows)*2<=s.k&&
                  s.n>=8&&s.m*s.n>=256&&distinct_sample){
             const bool v197_sparse=
                 std::uint64_t(c.active_b_rows)*4<=s.k&&
@@ -236,7 +249,8 @@ public:
         next.retained_right_payload_bytes=right_payload_bytes();
         switch(route()){
         case Route::tiny32_direct:
-            std::get<0>(engine_).multiply_into(a,w.tiny_output,next);
+            std::get<0>(engine_).multiply_into(
+                a,w.tiny_output,next,allow_avx2);
             break;
         case Route::narrow191_direct:{
             matrix191::Stats inner;
