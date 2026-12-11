@@ -122,7 +122,7 @@ int main(){
         for(unsigned q=0;q<64;++q){
             Values a(n*n);
             for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
-            expected.push_back(matrix166::full(s,a,b));
+            expected.push_back(matrix166::full({n,n,n},a,b));
             a_seq.push_back(std::move(a));
         }
         // Full untimed independent parity preflight for all 64 *distinct*
