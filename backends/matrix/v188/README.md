@@ -2,7 +2,7 @@
 
 Experimental **non-oracle** one-shot exact matrix dispatch. This is not MANTI's default.
 
-At runtime, 4 fixed pairs of A rows and 4 fixed pairs of B columns are tested using up to 4 sampled elements per pair (at most **32 reads**). If at least two sampled equalities appear on either axis, dispatch selects V178's existing exact adaptive axis engine; otherwise it performs an exactly validated dense V176 execution. Small products (<=32768) take the dense route without sampling.
+At runtime, 4 fixed pairs of A rows and 4 fixed pairs of B columns are tested using up to 4 sampled elements per pair (at most **32 comparisons / 64 input-element reads**). If at least two sampled equalities appear on either axis, dispatch selects V178's existing exact adaptive axis engine; otherwise it performs an exactly validated dense V176 execution. Small products (<=32768) take the dense route without sampling.
 
 Sample equality is **never** an identity or elimination proof: it can only select a route. The exact engine verifies the actual identity before any elimination. All original inputs are range validated, regardless of sampled candidates. External output ownership and error-state atomicity are preserved; no timing-driven oracle or per-call benchmark is used.
 
