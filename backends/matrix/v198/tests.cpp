@@ -100,8 +100,7 @@ int main(){
         a[x]=(x%3==0)?-(I(1)<<20):I(1)<<20;
     for(std::size_t k=0;k<small.k;++k)
         for(std::size_t j=0;j<small.n;++j)
-            b[k*small.n+j]=I(1)<<20,
-            b[k*small.n+j]-=I((k*17+j*11)%1501);
+            b[k*small.n+j]=(I(1)<<20)-I((k*17+j*11)%1501);
     PreparedRight tiny_p(small,b);
     req(tiny_p.route()==Route::tiny32_direct,
         "tiny direct route chosen");
@@ -164,7 +163,7 @@ int main(){
     Values sa(semi.m*semi.k,31),sb(semi.k*semi.n,0);
     for(std::size_t k=0;k<64;++k)
         for(std::size_t j=0;j<semi.n;++j)
-            sb[k*semi.n+j]=I((k*19+j*47)%97)-48;
+            sb[k*semi.n+j]=I((k*19)%97)-48+I(j*3);
     PreparedRight sp(semi,sb);
     req(sp.route()==Route::reduced190_direct,"exact support V190 direct");
     Workspace sw;Stats ss;
