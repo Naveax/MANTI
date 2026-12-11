@@ -133,9 +133,9 @@ int main(){
         da[i]=i%5?I(1)<<20:-(I(1)<<20);
     for(std::size_t k=0;k<dense.k;++k)
         for(std::size_t j=0;j<dense.n;++j)
-            db[k*dense.n+j]=(k+j)%3?
-                (I(1)<<20)-I((k*31+j*7)%301):
-                -(I(1)<<20)+I(j%101);
+            db[k*dense.n+j]=(k%2)?
+                -(I(1)<<20)+I(j*791+k*17):
+                (I(1)<<20)-I(j*791+k*17);
     PreparedRight dp(dense,db);
     req(dp.route()==Route::wide194_direct,"wide direct V194 routing");
     Workspace dw;Stats ds;
