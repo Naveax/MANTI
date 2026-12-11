@@ -26,7 +26,7 @@ struct Context {
     Shape shape{};
     const Values* b=nullptr;
     std::unique_ptr<PreparedRight> v201;
-    std::unique_ptr<matrix200::PreparedRight> v201;
+    std::unique_ptr<matrix200::PreparedRight> v200;
     std::unique_ptr<matrix199::PreparedRight> v199;
     std::unique_ptr<matrix198::PreparedRight> v198;
     std::unique_ptr<matrix194::PreparedRight> v194;
@@ -52,7 +52,7 @@ struct Context {
         shape=s;b=&rhs;
         switch(route){
         case 0:v201=std::make_unique<PreparedRight>(s,rhs);break;
-        case 1:v201=std::make_unique<matrix200::PreparedRight>(s,rhs);break;
+        case 1:v200=std::make_unique<matrix200::PreparedRight>(s,rhs);break;
         case 2:v199=std::make_unique<matrix199::PreparedRight>(s,rhs);break;
         case 3:v198=std::make_unique<matrix198::PreparedRight>(s,rhs);break;
         case 4:v194=std::make_unique<matrix194::PreparedRight>(s,rhs);break;
@@ -68,8 +68,8 @@ struct Context {
             v201->multiply_into(a,w201,s201);
             return v201->output(w201);
         case 1:
-            v201->multiply_into(a,w200,s200);
-            return v201->output(w200);
+            v200->multiply_into(a,w200,s200);
+            return v200->output(w200);
         case 2:
             v199->multiply_into(a,w199,s199);
             return v199->output(w199);
