@@ -7,7 +7,8 @@ A single (not multiple) prepared engine is selected for the immutable B matrix. 
 - **Dense narrow** max|B|<=32767, n>=8, m*k*n>=32768: direct V191 proven signed16-pair cached prepared B, no V197/V196/V195/V194 wrappers.
 - **Dense signed20 wide** max|B|>32767, n>=8, m*k*n>=32768: direct V194 proven tiled signed32 B cache + signed64 AVX2 multiplication.
 - **Partial, nonperiodic support reduction** 2<=active<k, active<=k/2, m*n>=256, sampled distinct B-column signatures: direct V190 exact support/column reduction. V197's proven narrow L1-workspace sparse admission and V196's exact periodic-four SIMD are protected by fixed structural gates. V190 verifies all actual column equality element by element and cannot trust a signature collision.
-- **Everything else:** original V197 exact engine, preserving its zero/singleton/sparse behavior, V196 periodic-four and V195 exact compact-column paths.
+- **Exact periodic-four B:** if four or fewer sampled signature classes suggest repetition, all original B entries are checked by the V196 full exact four-periodic verifier before directly retaining the V196 Periodic4Right engine; no V197/V196 dispatch wrappers on calls.
+- **Everything else:** original V197 exact engine, preserving its zero/singleton/sparse behavior and V195 compact-column paths.
 
 All shapes are 1..512 and all original A/B entries must lie in +/-2^20. The exact accumulation bound is k*(2^20)^2<=2^49, fitting signed64. At every multiply the entire original A is validated by the selected engine, including eliminated B coordinates; input aliases are rejected before workspace modifications. Caller workspaces are explicitly reusable and are not safe to share concurrently. B is privately retained after successful construction. Reported right payload and workspace vector capacity exclude object overhead and process RSS.
 

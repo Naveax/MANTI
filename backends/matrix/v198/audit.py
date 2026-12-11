@@ -44,7 +44,7 @@ def audit(stream):
         if (n not in SIZES or not 0<=p<PROFILES or
             not 0<=r<ROUTES or not 0<=rep<REPEATS or
             ns<=0 or min(p198,p197,p196,p195,p194,p193,p192,p191,p190,first)<=0 or
-            chosen not in (0,1,2,3,4) or not 0<=active<=n or
+            chosen not in (0,1,2,3,4,5) or not 0<=active<=n or
             (chosen in (0,1,2) and active!=n) or
             (chosen==3 and not 1<=active<n) or
             rb<0 or wb<0 or stage!=expected_stage or key in data):
@@ -70,7 +70,7 @@ def audit(stream):
                 "n":n,"profile":p,
                 "stage":"train" if p<4 else "validation" if p<8 else "blind",
                 "chosen":("tiny32_direct","narrow191_direct","wide194_direct",
-                          "reduced190_direct","previous197")[chosen],
+                          "reduced190_direct","previous197","periodic4_direct")[chosen],
                 "active_B_rows":active,
                 "B_payload_bytes":rb,
                 "workspace_capacity_bytes":wb,
@@ -106,7 +106,7 @@ def audit(stream):
     for stage in ("train","validation","blind"):
         part=[p for p in profiles if p["stage"]==stage]
         routes=("tiny32_direct","narrow191_direct","wide194_direct",
-                "reduced190_direct","previous197")
+                "reduced190_direct","previous197","periodic4_direct")
         summary[stage]={
             "profiles":len(part),
             "chosen":{r:sum(x["chosen"]==r for x in part) for r in routes},

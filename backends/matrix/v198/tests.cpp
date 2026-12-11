@@ -24,7 +24,7 @@ static Values oracle(Shape s,const Values& a,const Values& b){
 }
 int main(){
     std::mt19937_64 rng(198101);
-    std::size_t cases=0,tiny=0,narrow=0,wide=0,reduced=0,legacy=0;
+    std::size_t cases=0,tiny=0,narrow=0,wide=0,reduced=0,legacy=0,periodic_count=0;
     for(std::size_t m:{1u,8u,33u,64u})
     for(std::size_t k:{1u,8u,17u,64u})
     for(std::size_t n:{1u,8u,33u,64u})
@@ -83,6 +83,7 @@ int main(){
         case Route::wide194_direct:++wide;break;
         case Route::reduced190_direct:++reduced;break;
         case Route::previous197:++legacy;break;
+        case Route::periodic4_direct:++periodic_count;break;
         }
         for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
         const auto next=oracle(s,a,b);
@@ -90,7 +91,7 @@ int main(){
         req(p.output(w)==next,"V198 changed original A parity");
         ++cases;
     }
-    req(cases==1536&&tiny&&narrow&&wide&&reduced&&legacy,
+    req(cases==1536&&tiny&&narrow&&wide&&reduced&&legacy&&periodic_count,
         "V198 route GMP fixture coverage");
 
     // 16x16 signed20 dense, full-B privately retained by direct int32.
@@ -181,7 +182,7 @@ int main(){
         for(std::size_t j=0;j<periodic.n;++j)
             pb[k*periodic.n+j]=I(k*7+(j%4)*11-31);
     PreparedRight keep(periodic,pb);
-    req(keep.route()==Route::previous197,"periodic legacy preservation");
+    req(keep.route()==Route::periodic4_direct,"periodic direct preservation");
     Workspace pw;Stats ps;
     keep.multiply_into(pa,pw,ps);
     req(keep.output(pw)==oracle(periodic,pa,pb),
@@ -211,6 +212,7 @@ int main(){
     std::cout<<"GMP_cases="<<cases<<" tiny="<<tiny
              <<" narrow="<<narrow<<" wide="<<wide
              <<" reduced="<<reduced<<" legacy="<<legacy
+             <<" periodic="<<periodic_count
              <<" immutable=PASS alias=PASS odd_n=PASS k512=PASS"
              <<" ALL_PARITY_PASS\n";
 }
