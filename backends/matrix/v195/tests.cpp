@@ -185,6 +185,34 @@ int main(){
         throw std::runtime_error("invalid unsampled B accepted");}
     catch(const std::range_error&){}
 
+    // Four exact columns must support odd k and 4/2/1 A row tiles,
+    // including full signed20 products and no-AVX2 exact fallback.
+    Shape four_s{65,33,64};
+    Values four_a(four_s.m*four_s.k);
+    Values four_b(four_s.k*four_s.n);
+    for(std::size_t i=0;i<four_a.size();++i)
+        four_a[i]=i%3==0?-(I(1)<<20):I(1)<<20;
+    for(std::size_t k=0;k<four_s.k;++k)
+        for(std::size_t j=0;j<four_s.n;++j)
+            four_b[k*four_s.n+j]=(k+j%4)%3==0?
+                -(I(1)<<20)+I(j%4):
+                (I(1)<<20)-I((k*11+j%4)%1021);
+    PreparedRight four_engine(four_s,four_b);
+    require(four_engine.route()==Route::exact_compact_columns,
+            "four-column exact compressed admission");
+    Workspace fw;Stats fs;
+    four_engine.multiply_into(four_a,fw,fs,true);
+    require(four_engine.output(fw)==oracle(four_s,four_a,four_b)&&
+            fs.exact_unique_columns==4,
+            "four-column AVX2 signed64 exact parity");
+    if(manti::matrix172::avx2_available())
+        require(fs.compact_simd&&fs.isa==32,
+                "four-column AVX2 actually selected");
+    four_engine.multiply_into(four_a,fw,fs,false);
+    require(!fs.compact_simd&&
+            four_engine.output(fw)==oracle(four_s,four_a,four_b),
+            "four-column forced scalar exact parity");
+
     // Eight independently verified unique columns must exercise the
     // already-proven V194 tiled signed32 AVX2 kernel on compact B.
     Shape simd_s{64,64,64};

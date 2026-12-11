@@ -39,6 +39,57 @@ struct Stats {
     bool wide_avx2=false, compact_optimized=false, compact_simd=false;
 };
 
+// Four exact unique B columns fit one AVX2 128-bit B load. Process four
+// A rows against that one load, with all accumulators signed64. This
+// optimization is separate from (and never replaces) V178 equality proof.
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+template<unsigned R>
+__attribute__((target("avx2")))
+inline void compact4_tile(Shape s,const Values& a,
+                          const std::vector<std::int32_t>& b,
+                          Values& out,std::size_t i){
+    static_assert(R>=1&&R<=4,"compact4 row tile");
+    __m256i even[R],odd[R];
+    for(unsigned row=0;row<R;++row){
+        even[row]=_mm256_setzero_si256();
+        odd[row]=_mm256_setzero_si256();
+    }
+    for(std::size_t k=0;k<s.k;++k){
+        const auto four=_mm_loadu_si128(
+            reinterpret_cast<const __m128i*>(b.data()+4*k));
+        const auto y=_mm256_broadcastsi128_si256(four);
+        const auto yodd=_mm256_srli_epi64(y,32);
+        for(unsigned row=0;row<R;++row){
+            const auto x=_mm256_set1_epi32(
+                static_cast<std::int32_t>(a[(i+row)*s.k+k]));
+            even[row]=_mm256_add_epi64(even[row],
+                _mm256_mul_epi32(x,y));
+            odd[row]=_mm256_add_epi64(odd[row],
+                _mm256_mul_epi32(_mm256_srli_epi64(x,32),yodd));
+        }
+    }
+    for(unsigned row=0;row<R;++row){
+        const auto lo=_mm256_unpacklo_epi64(even[row],odd[row]);
+        const auto hi=_mm256_unpackhi_epi64(even[row],odd[row]);
+        const auto exact=_mm256_permute2x128_si256(lo,hi,0x20);
+        _mm256_storeu_si256(
+            reinterpret_cast<__m256i*>(out.data()+(i+row)*4),exact);
+    }
+}
+__attribute__((target("avx2")))
+inline void compact4_avx2(Shape s,const Values& a,
+                         const std::vector<std::int32_t>& b,
+                         Values& out){
+    std::size_t i=0;
+    for(;i+4<=s.m;i+=4)
+        compact4_tile<4>(s,a,b,out,i);
+    for(;i+2<=s.m;i+=2)
+        compact4_tile<2>(s,a,b,out,i);
+    for(;i<s.m;++i)
+        compact4_tile<1>(s,a,b,out,i);
+}
+#endif
+
 // Retain only exact nonzero B rows and exact distinct columns.
 // Full equality is proven by V178 refined_axis; hash collisions and
 // budget exhaustion are conservative and cannot merge unlike columns.
@@ -109,8 +160,11 @@ public:
         next.products=std::uint64_t(s_.m)*active_*cols_;
         bool simd=false;
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
-        simd=allow_avx2&&active_>1&&cols_>=8&&
-             std::uint64_t(s_.m)*active_*cols_>=32768&&
+        simd=allow_avx2&&active_>1&&
+             ((cols_>=8&&
+               std::uint64_t(s_.m)*active_*cols_>=32768)||
+              (cols_==4&&
+               std::uint64_t(s_.m)*active_*cols_>=8192))&&
              matrix172::avx2_available();
 #endif
         next.output_reused=output.capacity()>=s_.m*s_.n &&
@@ -146,8 +200,11 @@ public:
                                 a[i*s_.k+inner_[t]];
                     left=&packed_a;
                 }
-                matrix194::wide32_avx2(
-                    {s_.m,active_,cols_},*left,packed_,tmp);
+                if(cols_==4)
+                    compact4_avx2({s_.m,active_,4},*left,packed_,tmp);
+                else
+                    matrix194::wide32_avx2(
+                        {s_.m,active_,cols_},*left,packed_,tmp);
                 next.compact_simd=true;
                 next.isa=32;
 #endif
