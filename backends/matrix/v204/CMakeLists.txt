@@ -21,7 +21,7 @@ endif()
 add_executable(test204 tests.cpp)
 target_link_libraries(test204 PRIVATE matrix204 "${GMPXX_LIBRARY}")
 add_test(NAME exact_integer_panel204 COMMAND test204)
-set_tests_properties(exact_compact_distinct_columns204 PROPERTIES ENVIRONMENT "OPENBLAS_NUM_THREADS=1;OMP_NUM_THREADS=1")
+set_tests_properties(exact_integer_panel204 PROPERTIES ENVIRONMENT "OPENBLAS_NUM_THREADS=1;OMP_NUM_THREADS=1")
 add_executable(bench204 benchmark.cpp)
 target_link_libraries(bench204 PRIVATE matrix204)
 
