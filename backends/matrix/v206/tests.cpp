@@ -1,0 +1,275 @@
+#include "matrix.hpp"
+#include <gmpxx.h>
+#include <algorithm>
+#include <climits>
+#include <cfenv>
+#include <cstdint>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+
+using namespace manti::matrix206;
+static void require(bool condition,const char* text){
+    if(!condition)throw std::runtime_error(text);
+}
+static Values oracle(Shape s,const Values& a,const Values& b){
+    Values c(s.m*s.n);
+    for(std::size_t i=0;i<s.m;++i)
+        for(std::size_t j=0;j<s.n;++j){
+            mpz_class total=0;
+            for(std::size_t k=0;k<s.k;++k)
+                total+=mpz_class(long(a[i*s.k+k]))*
+                       mpz_class(long(b[k*s.n+j]));
+            c[i*s.n+j]=std::stoll(total.get_str());
+        }
+    return c;
+}
+int main(){
+    std::mt19937_64 rng(203101);
+    std::size_t cases=0,panel=0,fallback=0,zero=0,singleton=0;
+    for(std::size_t m:{1u,8u,33u,64u})
+    for(std::size_t k:{1u,8u,17u,64u})
+    for(std::size_t n:{1u,8u,33u,64u})
+    for(I mag:{I(63),I(32767),I(1)<<20})
+    for(unsigned profile=0;profile<8;++profile){
+        Shape s{m,k,n};
+        Values a(m*k),b(k*n);
+        for(I& x:a)x=I(rng()%(2*mag+1))-mag;
+        for(I& x:b)x=I(rng()%(2*mag+1))-mag;
+        if(profile==1)std::fill(b.begin(),b.end(),0);
+        if(profile==2){
+            std::fill(b.begin(),b.end(),0);
+            b[(k-1)*n]=mag;
+        }
+        if(profile==3){
+            const std::size_t active=
+                std::min(k,std::max(std::size_t(2),k/4));
+            for(std::size_t t=active;t<k;++t)
+                std::fill_n(b.begin()+t*n,n,0);
+        }
+        if(profile==4||profile==5){
+            const auto unique=std::min(n,std::size_t(4));
+            for(std::size_t j=unique;j<n;++j)
+                for(std::size_t t=0;t<k;++t)
+                    b[t*n+j]=b[t*n+j%unique];
+        }
+        if(profile==5)
+            for(std::size_t t=k/2;t<k;++t)
+                std::fill_n(b.begin()+t*n,n,0);
+        if(profile==6)
+            for(std::size_t t=7;t<k;t+=8)
+                std::fill_n(b.begin()+t*n,n,0);
+        if(profile==7){
+            const auto unique=std::min(n,std::size_t(8));
+            for(std::size_t j=unique;j<n;++j)
+                for(std::size_t t=0;t<k;++t)
+                    b[t*n+j]=b[t*n+j%unique];
+        }
+        const auto expected=oracle(s,a,b);
+        PreparedRight prepared(s,b);
+        Workspace w;Stats st,own,scalar;
+        prepared.multiply_into(a,w,st,true);
+        require(prepared.output(w)==expected,"V206 exact workspace GMP");
+        require(prepared.multiply(a,own,true)==expected,
+                "V206 exact owning GMP");
+        prepared.multiply_into(a,w,scalar,false);
+        require(prepared.output(w)==expected,
+                "V206 explicit scalar GMP");
+        require(st.route==prepared.route()&&
+                st.original_a_reads==a.size()&&
+                st.products<=std::uint64_t(m)*k*n&&
+                st.retained_right_payload_bytes==
+                    prepared.right_payload_bytes()&&
+                st.workspace_capacity_bytes==
+                    PreparedRight::workspace_capacity_bytes(w),
+                "V206 statistics");
+        if(prepared.route()!=Route::previous202){
+            ++panel;
+            require(st.exact_panel&&st.products==
+                        std::uint64_t(m)*st.active_b_rows*n,
+                    "V206 selected panel work");
+        }else ++fallback;
+        if(profile==1)++zero;
+        if(profile==2)++singleton;
+        for(I& x:a)x=I(rng()%(2*mag+1))-mag;
+        const auto changed=oracle(s,a,b);
+        prepared.multiply_into(a,w,st);
+        require(prepared.output(w)==changed,
+                "V206 fresh A original B immutability");
+        ++cases;
+    }
+    require(cases==1536&&fallback>0&&
+            zero==192&&singleton==192,
+            "V206 GMP coverage");
+
+
+    // Targeted direct execution, rectangular/odd support, multi-chunk,
+    // positive and negative extrema, and the INT16_MIN pair hazard.
+    std::array<std::size_t,4> executed{};
+    std::size_t unsafe=0,wide=0;
+    for(std::size_t m:{1u,5u,9u})
+    for(std::size_t k:{2u,17u,65u,512u})
+    for(I magnitude:{I(63),I(32767),I(32768),I(1)<<20}){
+        Shape s{m,k,32};Values a(m*k),b(k*32);
+        for(std::size_t j=0;j<a.size();++j)
+            a[j]=magnitude==32768?-32768:(j%2?-magnitude:magnitude);
+        for(std::size_t j=0;j<b.size();++j)
+            b[j]=magnitude==32768?-32768:((j/32+j)%2?32767:-32767);
+        if(magnitude==32768)std::fill(b.begin(),b.end(),I(-32768));
+        if(k>2)std::fill_n(b.begin()+32,32,I{0});
+        const auto expected=oracle(s,a,b);
+        NarrowRight direct(s,b);
+        for(auto isa:{Isa::scalar,Isa::avx2,Isa::avx512bw,Isa::avx512vnni}){
+            if(!available(isa))continue;
+            Workspace w;Stats st;
+            direct.multiply_into(a,w,st,isa);
+            require(w.panel_output==expected,"V206 forced exact ISA");
+            if(magnitude==32768||magnitude==(I(1)<<20)){
+                require(st.isa==0&&st.pair_budget_used==0,"V206 unsafe pair must not execute");
+                if(magnitude==32768)++unsafe;else ++wide;
+            }else{
+                require(st.isa==unsigned(isa),"V206 requested ISA not executed");
+                ++executed[isa==Isa::scalar?0:unsigned(isa)-45];
+            }
+            const auto saved=w.panel_output;
+            const auto packed=w.packed_a;
+            const auto saved_stats=st;
+            Values invalid=a;invalid[k>2?1:0]=(I(1)<<20)+1;
+            bool rejected=false;
+            try{direct.multiply_into(invalid,w,st,isa);}catch(const std::range_error&){rejected=true;}
+            require(rejected&&w.panel_output==saved&&w.packed_a==packed&&st.isa==saved_stats.isa&&st.products==saved_stats.products,"V206 invalid omitted A coordinate state");
+            rejected=false;
+            try{direct.multiply_into(w.panel_output,w,st,isa);}catch(const std::invalid_argument&){rejected=true;}
+            require(rejected&&w.panel_output==saved,"V206 alias state");
+        }
+    }
+    require(pair_budget(32768,32768,256)==0&&pair_budget(32767,32767,256)==1&&pair_budget(63,63,256)==256,"V206 exact pair bound");
+    for(unsigned i=0;i<4;++i){
+        const auto isa=i==0?Isa::scalar:static_cast<Isa>(45+i);
+        require(executed[i]==(available(isa)?24u:0u),"V206 target coverage");
+        std::cout<<"V206 ISA "<<unsigned(isa)<<" executed="<<executed[i]<<" "<<(available(isa)?"PASS":"UNSUPPORTED")<<"\n";
+    }
+    // Exercise the real adaptive engine across changed A magnitudes,
+    // odd support, retained B immutability and scratch reuse across owners.
+    std::size_t mixed=0,fma_exec=0,hybrid_routes=0;
+    const bool simd=preferred()!=Isa::scalar;
+    const bool has_fma=manti::matrix202::fma512_available()||manti::matrix202::fma256_available();
+    for(I bm:{I(63),I(4095),I(32767),I(32768)}){
+        Shape s{64,65,64};
+        Values b(s.k*s.n),a(s.m*s.k);
+        for(auto& x:b)x=I(rng()%(2*bm+1))-bm;
+        if(bm==32768)for(auto& x:b)if(x==32768)x=-32768;
+        std::fill_n(b.begin()+7*s.n,s.n,I{0});
+        std::fill_n(b.begin()+11*s.n,s.n,I{0});
+        PreparedRight p(s,b);
+        if(simd){
+            require(p.route()==((has_fma&&bm>4095)?Route::fma_panel:Route::integer_panel),"V206 adaptive B route");
+            ++hybrid_routes;
+        }
+        Workspace w;Stats st;
+        for(I am:{I(63),I(32767),I(32768),I(1)<<20,I(63)}){
+            for(auto& x:a)x=I(rng()%(2*am+1))-am;
+            if(am==32768)for(auto& x:a)if(x==32768)x=-32768;
+            if(am==(I(1)<<20))a[0]=am;
+            const auto expected=oracle(s,a,b);
+            p.multiply_into(a,w,st);
+            require(p.output(w)==expected,"V206 adaptive mixed A GMP");
+            if(simd&&has_fma&&(bm>4095||am==(I(1)<<20))){
+                require(st.isa==44||st.isa==45,"V206 FMA receipt");
+                ++fma_exec;
+            }
+            p.multiply_into(a,w,st,false);
+            require(p.output(w)==expected,"V206 adaptive forced scalar GMP");
+            const auto out=p.output(w);const auto packed=w.packed_a;
+            const auto compact=w.compact_a;const auto scratch=w.fma_scratch;
+            Values bad=a;bad[7]=(I(1)<<20)+1;
+            bool rejected=false;
+            try{p.multiply_into(bad,w,st);}catch(const std::range_error&){rejected=true;}
+            require(rejected&&p.output(w)==out&&w.packed_a==packed&&w.compact_a==compact&&w.fma_scratch==scratch,"V206 omitted A range state");
+            ++mixed;
+        }
+        Values b2=b;for(auto& x:b2)x=-x;
+        if(bm==32768)for(auto& x:b2)if(x==32768)x=32767;
+        PreparedRight p2(s,b2);
+        a[0]=I(1)<<20;
+        p.multiply_into(a,w,st); // populate scratch with the first owner
+        require(p.output(w)==oracle(s,a,b),"V206 first owner wide A");
+        p2.multiply_into(a,w,st);
+        require(p2.output(w)==oracle(s,a,b2),"V206 cross-owner workspace");
+    }
+    // Deterministic actual-A boundary: maxB=4095 and maxA=32767
+    // permits exactly eight pairs; maxA=32768 still permits eight.
+    // Wide A must instead convert the original narrow packed B.
+    if(simd&&has_fma){
+        Shape sh{64,65,64};
+        Values bb(sh.k*sh.n),aa(sh.m*sh.k);
+        for(auto& x:bb)x=I(rng()%8191)-4095;
+        bb[0]=4095;
+        std::fill_n(bb.begin()+7*sh.n,sh.n,I{0});
+        std::fill_n(bb.begin()+11*sh.n,sh.n,I{0});
+        PreparedRight p(sh,bb);
+        require(p.route()==Route::integer_panel,"V206 exact threshold B");
+        Workspace w;Stats st;
+        for(I edge:{I(32767),I(-32768),I(1)<<20,I(63)}){
+            std::fill(aa.begin(),aa.end(),edge);
+            p.multiply_into(aa,w,st);
+            require(p.output(w)==oracle(sh,aa,bb),"V206 threshold parity");
+            if(edge==(I(1)<<20)){
+                require((st.isa==44||st.isa==45)&&st.pair_budget_used==0,"V206 wide A conversion receipt");
+                require(w.fma_scratch.size()==63*sh.n,"V206 compact scratch size");
+            }else{
+                require(st.isa==unsigned(preferred()),"V206 integer boundary receipt");
+                require(st.pair_budget_used==(edge==63?32u:8u),"V206 exact eight-pair receipt");
+            }
+            const auto saved=w.panel_output;
+            const auto compact=w.compact_a;
+            const auto scratch=w.fma_scratch;
+            bool rejected=false;
+            try{p.multiply_into(w.compact_a,w,st);}catch(const std::invalid_argument&){rejected=true;}
+            require(rejected&&w.panel_output==saved&&w.compact_a==compact&&w.fma_scratch==scratch,"V206 compact alias");
+        }
+        std::cout<<"V206 deterministic_threshold_cases=4 PASS\n";
+    }else std::cout<<"V206 deterministic_threshold_cases=0 UNSUPPORTED\n";
+    // Deterministic support admission, including formerly missed 25%.
+    std::size_t support_cases=0,support_fma=0,support_fallback=0;
+    for(std::size_t active:{16u,32u,64u})
+    for(I mag:{I(63),I(32767),I(1)<<20})
+    for(bool repeated:{false,true}){
+        Shape s{64,64,64};Values a(s.m*s.k),b(s.k*s.n,I{0});
+        for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
+        for(std::size_t k=0;k<active;++k)
+            for(std::size_t j=0;j<s.n;++j)
+                b[k*s.n+j]=I(repeated?j%4:j)*(k%2?-1:1);
+        if(mag>63)b[3*s.n]=mag;
+        PreparedRight p(s,b);Workspace w;Stats st;
+        p.multiply_into(a,w,st);
+        require(p.output(w)==oracle(s,a,b),"V206 support GMP");
+        if(simd&&!repeated&&(mag<=32767||has_fma)){
+            const bool expect_fma=has_fma&&(mag>4095||active<=32);
+            require(p.route()==(expect_fma?Route::fma_panel:Route::integer_panel),"V206 support route");
+            require(st.active_b_rows==active&&st.products==std::uint64_t(s.m)*active*s.n,"V206 exact eliminated products");
+            if(expect_fma){require(st.isa==44||st.isa==45,"V206 support FMA receipt");++support_fma;}
+        }
+        if(repeated){
+            require(p.route()==Route::previous202,"V206 repeated rejection");
+            ++support_fallback;
+        }
+        p.multiply_into(a,w,st,false);
+        require(p.output(w)==oracle(s,a,b),"V206 support forced scalar");
+        const auto saved=p.output(w);
+        Values bad=a;bad[s.k-1]=(I(1)<<20)+1;
+        bool rejected=false;
+        try{p.multiply_into(bad,w,st);}catch(const std::range_error&){rejected=true;}
+        require(rejected&&p.output(w)==saved,"V206 invalid original A state");
+        Values bad_b=b;bad_b.back()=(I(1)<<20)+1;
+        rejected=false;
+        try{PreparedRight invalid(s,bad_b);}catch(const std::range_error&){rejected=true;}
+        require(rejected,"V206 invalid original B range");
+        ++support_cases;
+    }
+    require(support_cases==18&&support_fallback==9,"V206 support coverage");
+    std::cout<<"V206 support_cases="<<support_cases<<" support_fma_receipts="<<support_fma<<" repeated_fallback="<<support_fallback<<"\n";
+    require(mixed==20,"V206 mixed coverage");
+    std::cout<<"V206 mixed_cases="<<mixed<<" hybrid_routes="<<hybrid_routes<<" fma_execution_receipts="<<fma_exec<<"\n";
+    std::cout<<"V206 GMP cases="<<cases<<" new_panel="<<panel<<" fallback="<<fallback<<" unsafe_pair_fallback="<<unsafe<<" wide_A_fallback="<<wide<<"\n";
+}
