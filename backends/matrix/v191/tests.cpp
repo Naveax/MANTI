@@ -87,7 +87,12 @@ int main(){
                          <<" Bpacked="<<prepared.packed_right_elements()
                          <<" active="<<prepared.active_b_rows()
                          <<" cache_used="<<bench.cache_used
-                         <<" isa="<<bench.isa<<"\\n";
+                         <<" isa="<<bench.isa;
+                I actual_max=0;
+                for(I x:a)actual_max=std::max(actual_max,x<0?-x:x);
+                std::cerr<<" actual_max_a="<<actual_max
+                         <<" cpu_avx2="<<manti::matrix172::avx2_available()
+                         <<"\\n";
                 throw std::runtime_error("available paired cache not selected");
             }
             ++cached;
