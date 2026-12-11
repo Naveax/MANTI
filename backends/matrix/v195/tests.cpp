@@ -185,6 +185,35 @@ int main(){
         throw std::runtime_error("invalid unsampled B accepted");}
     catch(const std::range_error&){}
 
+    // Eight independently verified unique columns must exercise the
+    // already-proven V194 tiled signed32 AVX2 kernel on compact B.
+    Shape simd_s{64,64,64};
+    Values simd_a(simd_s.m*simd_s.k);
+    Values simd_b(simd_s.k*simd_s.n);
+    for(std::size_t i=0;i<simd_a.size();++i)
+        simd_a[i]=(i%3==0)?-(I(1)<<20):I(1)<<20;
+    for(std::size_t k=0;k<simd_s.k;++k)
+        for(std::size_t j=0;j<simd_s.n;++j)
+            simd_b[k*simd_s.n+j]=(k+(j%8))%3==0?
+                -(I(1)<<20)+I(j%8):I(1)<<20-I((k*11+j%8)%1021);
+    PreparedRight simd_engine(simd_s,simd_b);
+    require(simd_engine.route()==Route::exact_compact_columns,
+            "eight unique B columns must select compact path");
+    Workspace simd_ws;Stats simd_stats;
+    simd_engine.multiply_into(simd_a,simd_ws,simd_stats,true);
+    require(simd_engine.output(simd_ws)==
+                oracle(simd_s,simd_a,simd_b)&&
+            simd_stats.exact_unique_columns==8,
+            "compact SIMD exact signed20 GMP");
+    if(manti::matrix172::avx2_available())
+        require(simd_stats.compact_simd&&simd_stats.isa==32,
+                "actual compact signed64 AVX2 execution");
+    simd_engine.multiply_into(simd_a,simd_ws,simd_stats,false);
+    require(!simd_stats.compact_simd&&
+            simd_engine.output(simd_ws)==
+                oracle(simd_s,simd_a,simd_b),
+            "forced no-AVX2 compact parity");
+
     // Full signed20 matrix at k=512 is within signed64 bound 2^49.
     Shape wide_s{2,512,9};
     Values wa(wide_s.m*wide_s.k,I(1)<<20);

@@ -23,6 +23,7 @@ struct Classification {
 struct Workspace {
     Values compact;
     Values output;
+    Values packed_a; // allocated only for compressed inner B support
     matrix194::Workspace legacy;
 };
 struct Stats {
@@ -35,7 +36,7 @@ struct Stats {
     std::uint64_t products=0;
     unsigned isa=0;
     bool output_reused=false, columns_reconstructed=false;
-    bool wide_avx2=false, compact_optimized=false;
+    bool wide_avx2=false, compact_optimized=false, compact_simd=false;
 };
 
 // Retain only exact nonzero B rows and exact distinct columns.
@@ -94,8 +95,11 @@ public:
         return packed_.capacity()*sizeof(std::int32_t);
     }
     void multiply_into(const Values& a,Values& compact,Values& output,
-                       Stats& stats)const{
-        if(&a==&compact||&a==&output||&compact==&output)
+                       Values& packed_a,Stats& stats,
+                       bool allow_avx2)const{
+        if(&a==&compact||&a==&output||&a==&packed_a||
+           &compact==&output||&compact==&packed_a||
+           &output==&packed_a)
             throw std::invalid_argument("v195 A/workspace alias");
         validate_a(s_,a);
         Stats next=stats;
@@ -103,9 +107,17 @@ public:
         next.active_b_rows=active_;
         next.exact_unique_columns=cols_;
         next.products=std::uint64_t(s_.m)*active_*cols_;
+        bool simd=false;
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+        simd=allow_avx2&&active_>1&&cols_>=8&&
+             std::uint64_t(s_.m)*active_*cols_>=32768&&
+             matrix172::avx2_available();
+#endif
         next.output_reused=output.capacity()>=s_.m*s_.n &&
             (cols_==s_.n||cols_==1||
-             compact.capacity()>=s_.m*cols_);
+             compact.capacity()>=s_.m*cols_) &&
+            (!simd||active_==s_.k||
+             packed_a.capacity()>=s_.m*active_);
         next.columns_reconstructed=cols_<s_.n;
         next.compact_optimized=true;
         output.resize(s_.m*s_.n);
@@ -122,14 +134,33 @@ public:
         }else{
             auto& tmp=cols_==s_.n?output:compact;
             tmp.resize(s_.m*cols_);
-            std::fill(tmp.begin(),tmp.end(),I{0});
-            for(std::size_t i=0;i<s_.m;++i){
-                I* dst=tmp.data()+i*cols_;
-                for(std::size_t t=0;t<active_;++t){
-                    const I x=a[i*s_.k+inner_[t]];
-                    const auto* rhs=packed_.data()+t*cols_;
-                    for(std::size_t j=0;j<cols_;++j)
-                        dst[j]+=x*I(rhs[j]);
+            if(simd){
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+                // No A packing when every original B inner row is active.
+                const Values* left=&a;
+                if(active_!=s_.k){
+                    packed_a.resize(s_.m*active_);
+                    for(std::size_t i=0;i<s_.m;++i)
+                        for(std::size_t t=0;t<active_;++t)
+                            packed_a[i*active_+t]=
+                                a[i*s_.k+inner_[t]];
+                    left=&packed_a;
+                }
+                matrix194::wide32_avx2(
+                    {s_.m,active_,cols_},*left,packed_,tmp);
+                next.compact_simd=true;
+                next.isa=32;
+#endif
+            }else{
+                std::fill(tmp.begin(),tmp.end(),I{0});
+                for(std::size_t i=0;i<s_.m;++i){
+                    I* dst=tmp.data()+i*cols_;
+                    for(std::size_t t=0;t<active_;++t){
+                        const I x=a[i*s_.k+inner_[t]];
+                        const auto* rhs=packed_.data()+t*cols_;
+                        for(std::size_t j=0;j<cols_;++j)
+                            dst[j]+=x*I(rhs[j]);
+                    }
                 }
             }
             if(cols_<s_.n)
@@ -203,7 +234,8 @@ public:
         return std::get<1>(engine_).right_payload_bytes();
     }
     static std::size_t workspace_capacity_bytes(const Workspace& w)noexcept{
-        return (w.compact.capacity()+w.output.capacity())*sizeof(I)+
+        return (w.compact.capacity()+w.output.capacity()+
+                w.packed_a.capacity())*sizeof(I)+
                matrix194::PreparedRight::workspace_capacity_bytes(w.legacy);
     }
     const Values& output(const Workspace& w)const noexcept{
@@ -212,7 +244,7 @@ public:
     }
     void multiply_into(const Values& a,Workspace& w,Stats& st,
                        bool allow_avx2=true)const{
-        if(&a==&w.compact||&a==&w.output||
+        if(&a==&w.compact||&a==&w.output||&a==&w.packed_a||
            &a==&w.legacy.reduced.compact||
            &a==&w.legacy.reduced.output||
            &a==&w.legacy.narrow.output||
@@ -223,7 +255,7 @@ public:
         next.retained_right_bytes=right_payload_bytes();
         if(route()==Route::exact_compact_columns){
             std::get<0>(engine_).multiply_into(
-                a,w.compact,w.output,next);
+                a,w.compact,w.output,w.packed_a,next,allow_avx2);
         }else{
             matrix194::Stats inner;
             std::get<1>(engine_).multiply_into(a,w.legacy,inner,allow_avx2);
