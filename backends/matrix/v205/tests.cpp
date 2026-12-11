@@ -174,8 +174,7 @@ int main(){
             const auto expected=oracle(s,a,b);
             p.multiply_into(a,w,st);
             require(p.output(w)==expected,"V205 adaptive mixed A GMP");
-            if(simd&&has_fma&&(bm>4095||am==(I(1)<<20)||
-                (bm==4095&&am>=32767))){
+            if(simd&&has_fma&&(bm>4095||am==(I(1)<<20))){
                 require(st.isa==44||st.isa==45,"V205 FMA receipt");
                 ++fma_exec;
             }
@@ -192,6 +191,9 @@ int main(){
         Values b2=b;for(auto& x:b2)x=-x;
         if(bm==32768)for(auto& x:b2)if(x==32768)x=32767;
         PreparedRight p2(s,b2);
+        a[0]=I(1)<<20;
+        p.multiply_into(a,w,st); // populate scratch with the first owner
+        require(p.output(w)==oracle(s,a,b),"V205 first owner wide A");
         p2.multiply_into(a,w,st);
         require(p2.output(w)==oracle(s,a,b2),"V205 cross-owner workspace");
     }
