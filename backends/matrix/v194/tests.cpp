@@ -165,9 +165,14 @@ int main(){
     Shape wide_s{16,511,129};
     Values left(wide_s.m*wide_s.k,I(1)<<20);
     Values right(wide_s.k*wide_s.n,I(1)<<20);
+    // Every sampled column has distinct exact content; otherwise the
+    // structural selector would correctly choose V190 reduction rather
+    // than exercising the new wide signed32 AVX2 implementation.
     for(std::size_t k=0;k<wide_s.k;++k)
         for(std::size_t j=0;j<wide_s.n;++j)
-            if((k+j)%3==0)right[k*wide_s.n+j]=-(I(1)<<20);
+            right[k*wide_s.n+j]=(k+j)%3==0?
+                -(I(1)<<20):
+                (I(1)<<20)-I((k*131+j*17)%4093);
     PreparedRight wide_engine(wide_s,right);
     require(wide_engine.route()==Route::wide32_cached,
             "signed20 wide admission");
