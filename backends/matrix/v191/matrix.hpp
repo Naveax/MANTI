@@ -124,7 +124,7 @@ public:
             st=next;
             return;
         }
-#if MANTI_MATRIX172_AVX2
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
         if(cached_&&allow_avx2&&max_a<=32767&&
            matrix172::avx2_available()){
             const auto pairs=shape_.k/2;
