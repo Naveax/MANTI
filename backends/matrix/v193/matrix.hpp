@@ -36,8 +36,8 @@ inline void pair_tile(Shape s,const Values& a,const Values& b,
                       std::size_t i,std::size_t budget){
     static_assert(R>=1 && R<=4,"tile rows");
     const auto pairs=s.k/2,stride=2*s.n;
-    // 4 rows * 256 pairs, at most 4 KiB temporary on the stack.
-    std::array<std::int32_t,4*256> packed{};
+    // 4 rows * 256 pairs, at most 4 KiB on stack. Only the R*pairs\n    // words actually read are initialized; avoid clearing unused lanes.
+    std::array<std::int32_t,4*256> packed;
     for(unsigned row=0;row<R;++row)
         for(std::size_t p=0;p<pairs;++p)
             packed[row*pairs+p]=
@@ -229,7 +229,6 @@ public:
                 for(std::size_t i=0;i<shape_.m;++i)
                     for(std::size_t k=0;k<shape_.k;++k){
                         const I x=a[i*shape_.k+k];
-                        if(!x)continue;
                         for(std::size_t j=0;j<shape_.n;++j)
                             w.output[i*shape_.n+j]+=
                                 x*right_[k*shape_.n+j];
