@@ -1,4 +1,4 @@
-"""Strict V201 exact 22-route same-run, per-B signed20 audit."""
+"""Strict V201 exact 23-route same-run, per-B signed20 audit."""
 import csv
 import json
 import statistics
@@ -8,7 +8,7 @@ HEADER=[
     "n","profile","route","rep","ns",
     "prep201_ns","prep200_ns","prep199_ns","prep198_ns","prep197_ns",
     "prep196_ns","prep195_ns","prep194_ns","prep193_ns",
-    "prep192_ns","prep191_ns","prep190_ns","first200_ns",
+    "prep192_ns","prep191_ns","prep190_ns","first201_ns",
     "chosen","bytes_right","bytes_workspace","stage"
 ]
 SIZES=(16,64,128,256)
