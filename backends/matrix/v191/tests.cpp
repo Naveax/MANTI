@@ -109,7 +109,8 @@ int main(){
     Workspace workspace;
     workspace.output.assign(11,919);
     workspace.packed_a.assign(9,12345);
-    const auto out_before=workspace.output,ap_before=workspace.packed_a;
+    const auto out_before=workspace.output;
+    const auto ap_before=workspace.packed_a;
     Stats before;before.products=117;before.input_reads=349;
     try{snapshot.multiply_into({1},workspace,before);
         throw std::runtime_error("invalid A shape accepted");}
