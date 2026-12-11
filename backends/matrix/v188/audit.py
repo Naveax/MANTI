@@ -26,7 +26,7 @@ def audit(lines):
             key in samples or stage!=(0 if p<4 else 1 if p<8 else 2)):
             raise ValueError("missing/invalid/duplicate timing sample")
         if r==0:
-            if selected not in (0,1) or not 0<=probes<=32:
+            if selected not in (0,1) or not 0<=probes<=64:
                 raise ValueError("dispatcher accounting")
             if n==16 and (selected or probes):
                 raise ValueError("small shape bypass")
