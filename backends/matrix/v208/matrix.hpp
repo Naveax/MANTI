@@ -228,7 +228,9 @@ class SpecialRight {
         s_(s),row_(row),b_(std::move(b)){}
 public:
     static std::optional<SpecialRight> admit(Shape s,const Values& b){
-        // Called only after shape proof. Independently prove support
+        if(!s.m||!s.k||!s.n||s.m>512||s.k>512||s.n>512||b.size()!=s.k*s.n)
+            throw std::invalid_argument("v208 B shape");
+        // Independently prove support
         // and signed20 range of EVERY row before any fast admission.
         std::size_t active=0,row=0;
         const bool simd=available(Isa::avx2);
