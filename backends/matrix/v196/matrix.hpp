@@ -130,7 +130,19 @@ public:
             }
             sampled_active+=std::size_t(nonzero);
         }
-        if(sampled_active<2)return false;
+        if(sampled_active<2){
+            // Four geometric samples may miss a short nonzero B prefix.
+            // Confirm actual support from the first four columns before
+            // rejecting, without ever assuming unsampled zeros.
+            std::size_t confirmed=0;
+            for(std::size_t k=0;k<s.k&&confirmed<2;++k){
+                bool active=false;
+                for(std::size_t j=0;j<4;++j)
+                    active|=(b[k*s.n+j]!=0);
+                confirmed+=std::size_t(active);
+            }
+            if(confirmed<2)return false;
+        }
         // The complete test is mandatory and checks every B coordinate.
         // Columns 0..3 must be pairwise DISTINCT across all k.
         std::array<bool,6> different{};
