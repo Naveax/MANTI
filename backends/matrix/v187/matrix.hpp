@@ -48,7 +48,7 @@ public:
                             left_.data()+i*shape.k);
         }else{
             left_=a;
-            axis_=matrix176::identity(shape.m);
+            static_cast<matrix176::Axis&>(axis_)=matrix176::identity(shape.m);
         }
     }
     Shape shape()const noexcept{return shape_;}
