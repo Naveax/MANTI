@@ -81,8 +81,15 @@ int main(){
         }
         if(prepared.has_cached_pairs()&&mag<=32767&&
            manti::matrix172::avx2_available()){
-            require(bench.cache_used&&bench.isa>=11,
-                    "available paired cache not selected");
+            if(!(bench.cache_used&&bench.isa>=11)){
+                std::cerr<<"cache gate m="<<m<<" k="<<k<<" n="<<n
+                         <<" mag="<<mag<<" profile="<<profile
+                         <<" Bpacked="<<prepared.packed_right_elements()
+                         <<" active="<<prepared.active_b_rows()
+                         <<" cache_used="<<bench.cache_used
+                         <<" isa="<<bench.isa<<"\\n";
+                throw std::runtime_error("available paired cache not selected");
+            }
             ++cached;
         }
         if(mag==(I(1)<<20))++wide;
