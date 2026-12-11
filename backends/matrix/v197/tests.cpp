@@ -117,7 +117,7 @@ int main(){
     Values a(s.m*s.k),b(s.k*s.n,0);
     for(std::size_t i=0;i<a.size();++i)
         a[i]=(i%3==0)?-(I(1)<<20):(I(1)<<20);
-    for(std::size_t k=0;k<128;++k)
+    for(std::size_t k=0;k<127;++k)
         for(std::size_t j=0;j<s.n;++j)
             b[k*s.n+j]=(k+j)%7==0?
                 -(I(1)<<20):
@@ -129,7 +129,7 @@ int main(){
     b.assign(b.size(),-17);
     Workspace w;Stats st;
     engine.multiply_into(a,w,st,true);
-    require(engine.output(w)==expected&&st.active_b_rows==128,
+    require(engine.output(w)==expected&&st.active_b_rows==127,
             "odd k/n sparse signed20 exact and B snapshot");
     if(manti::matrix172::avx2_available())
         require(st.sparse_avx2&&st.isa==37,
