@@ -1,0 +1,196 @@
+#include "matrix.hpp"
+#include "../v174/market.hpp"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <iostream>
+#include <memory>
+#include <random>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+using namespace manti;
+using namespace manti::matrix201;
+using Clock=std::chrono::steady_clock;
+static std::int64_t nanos(Clock::time_point a,Clock::time_point b){
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(b-a).count();
+}
+
+// Each batch instantiates exactly ONE selected route, includes its B
+// preparation and first output allocation inside total_ns, then performs
+// calls with a pre-generated sequence of different A matrices. Input
+// generation and reference computations are excluded from timing.
+struct Context {
+    Shape shape{};
+    const Values* b=nullptr;
+    std::unique_ptr<PreparedRight> v201;
+    std::unique_ptr<matrix200::PreparedRight> v200;
+    std::unique_ptr<matrix199::PreparedRight> v199;
+    std::unique_ptr<matrix198::PreparedRight> v198;
+    std::unique_ptr<matrix194::PreparedRight> v194;
+    std::unique_ptr<matrix191::PreparedRight> v191;
+    std::unique_ptr<matrix190::PreparedRight> v190;
+    Workspace w201;
+    matrix200::Workspace w200;
+    matrix199::Workspace w199;
+    matrix198::Workspace w198;
+    matrix194::Workspace w194;
+    matrix191::Workspace w191;
+    matrix190::Workspace w190;
+    Stats s201;
+    matrix200::Stats s200;
+    matrix199::Stats s199;
+    matrix198::Stats s198;
+    matrix194::Stats s194;
+    matrix191::Stats s191;
+    matrix190::Stats s190;
+    Values external;
+
+    void prepare(unsigned route,Shape s,const Values& rhs){
+        shape=s;b=&rhs;
+        switch(route){
+        case 0:v201=std::make_unique<PreparedRight>(s,rhs);break;
+        case 1:v200=std::make_unique<matrix200::PreparedRight>(s,rhs);break;
+        case 2:v199=std::make_unique<matrix199::PreparedRight>(s,rhs);break;
+        case 3:v198=std::make_unique<matrix198::PreparedRight>(s,rhs);break;
+        case 4:v194=std::make_unique<matrix194::PreparedRight>(s,rhs);break;
+        case 5:v191=std::make_unique<matrix191::PreparedRight>(s,rhs);break;
+        case 6:v190=std::make_unique<matrix190::PreparedRight>(s,rhs);break;
+        case 7:case 8:case 9:break; // unprepared external controls
+        default:throw std::logic_error("unknown V201 batch route");
+        }
+    }
+    const Values& invoke(unsigned route,const Values& a){
+        switch(route){
+        case 0:
+            v201->multiply_into(a,w201,s201);
+            return v201->output(w201);
+        case 1:
+            v200->multiply_into(a,w200,s200);
+            return v200->output(w200);
+        case 2:
+            v199->multiply_into(a,w199,s199);
+            return v199->output(w199);
+        case 3:
+            v198->multiply_into(a,w198,s198);
+            return v198->output(w198);
+        case 4:
+            v194->multiply_into(a,w194,s194);
+            return v194->output(w194);
+        case 5:
+            v191->multiply_into(a,w191,s191);
+            return w191.output;
+        case 6:
+            v190->multiply_auto_into(a,w190,s190);
+            return w190.output;
+        case 7:
+            external=matrix174::eigen_full(shape,a,*b);
+            return external;
+        case 8:
+            external=matrix174::flint_full(shape,a,*b);
+            return external;
+        case 9:
+            external=matrix174::blas_full(shape,a,*b);
+            return external;
+        }
+        throw std::logic_error("unknown V201 batch route");
+    }
+};
+
+int main(){
+    Eigen::setNbThreads(1);
+    flint_set_num_threads(1);
+    std::mt19937_64 rng(201801),schedule_rng(201802);
+    constexpr std::array<unsigned,4> calls{1,4,16,64};
+    constexpr std::array<unsigned,7> profiles{0,2,3,4,5,7,10};
+    constexpr std::array<unsigned,10> routes{0,1,2,3,4,5,6,7,8,9};
+    constexpr unsigned repeats=3;
+    std::size_t verified_calls=0;
+    std::cout<<"n,profile,route,calls,rep,total_ns,prep_ns,checksum\n";
+    for(std::size_t n:{16u,64u,128u,256u})
+    for(const unsigned profile:profiles){
+        Shape s{n,n,n};
+        const I mag=profile==2?(I(1)<<20):63;
+        Values b(n*n);
+        for(auto& x:b)x=I(rng()%(2*mag+1))-mag;
+        if(profile==3)std::fill(b.begin(),b.end(),I{0});
+        if(profile==4){
+            std::fill(b.begin(),b.end(),I{0});
+            b[(n-1)*n]=mag; // one exact nonzero B inner row
+        }
+        if(profile==5){
+            for(std::size_t k=n/4;k<n;++k)
+                std::fill_n(b.begin()+k*n,n,I{0});
+        }
+        if(profile==7){
+            for(std::size_t j=4;j<n;++j)
+                for(std::size_t k=0;k<n;++k)
+                    b[k*n+j]=b[k*n+j%4];
+        }
+        if(profile==10){
+            for(std::size_t k=7;k<n;k+=8)
+                std::fill_n(b.begin()+k*n,n,I{0});
+        }
+        std::vector<Values> a_seq;
+        std::vector<Values> expected;
+        a_seq.reserve(64);
+        expected.reserve(64);
+        for(unsigned q=0;q<64;++q){
+            Values a(n*n);
+            for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
+            expected.push_back(matrix166::full({n,n,n},a,b));
+            a_seq.push_back(std::move(a));
+        }
+        // Full untimed independent parity preflight for all 64 *distinct*
+        // A inputs and all eight routes, not only the final batch result.
+        // Each timed batch also verifies its final result outside timing.
+        for(unsigned route:routes){
+            Context check;
+            check.prepare(route,s,b);
+            for(unsigned q=0;q<64;++q){
+                if(check.invoke(route,a_seq[q])!=expected[q])
+                    throw std::runtime_error(
+                        "V201 batch full preflight exact parity");
+                ++verified_calls;
+            }
+        }
+        std::vector<std::pair<unsigned,unsigned>> jobs;
+        for(unsigned q:calls)
+            for(unsigned rep=0;rep<repeats;++rep)
+                jobs.emplace_back(q,rep);
+        std::shuffle(jobs.begin(),jobs.end(),schedule_rng);
+        for(const auto [count,rep]:jobs){
+            auto randomized_routes=routes;
+            std::shuffle(randomized_routes.begin(),randomized_routes.end(),
+                         schedule_rng);
+            for(unsigned route:randomized_routes){
+                Context ctx;
+                const auto start=Clock::now();
+                ctx.prepare(route,s,b);
+                const auto after_prep=Clock::now();
+                const Values* out=nullptr;
+                for(unsigned q=0;q<count;++q)
+                    out=&ctx.invoke(route,a_seq[q]);
+                const auto end=Clock::now();
+                if(!out||*out!=expected[count-1])
+                    throw std::runtime_error(
+                        "V201 timed batch final-call exact parity");
+                const auto total=nanos(start,end);
+                const auto prep=route<=6?nanos(start,after_prep):0;
+                if(total<=0||prep<0||prep>total)
+                    throw std::runtime_error(
+                        "V201 invalid monotonic batch timestamps");
+                const std::uint64_t check=static_cast<std::uint64_t>(
+                    (*out)[(n+profile+count)%out->size()]);
+                std::cout<<n<<','<<profile<<','<<route<<','
+                         <<count<<','<<rep<<','<<total<<','<<prep
+                         <<','<<check<<'\n';
+            }
+        }
+    }
+    std::cerr<<"ALL_BATCH_PRECHECK_PARITY_PASS verified_calls="
+             <<verified_calls<<"\n";
+    std::cout<<"ALL_BATCH_PARITY_PASS\n";
+}
