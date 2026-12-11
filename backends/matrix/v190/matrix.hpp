@@ -181,7 +181,10 @@ public:
                             bool allow_avx2=true)const {
         if(&a==&work.compact||&a==&work.output)
             throw std::invalid_argument("v190 A aliases workspace");
-        const bool sparse=active_==0 || std::uint64_t(active_)*4<=shape_.k ||
+        // A quarter-active but full-width B can make the scalar path much
+        // slower than the proven SIMD kernel. Restrict scalar admission to
+        // rank-zero/one support, or jointly reduced inner/column axes.
+        const bool sparse=active_<=1 ||
              (std::uint64_t(active_)*2<=shape_.k &&
               std::uint64_t(axis_.size)*2<=shape_.n);
         if(sparse){

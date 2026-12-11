@@ -60,6 +60,10 @@ int main(){
         Workspace work_scalar,work_auto;
         prepared.multiply_scalar_into(a,work_scalar,scalar_stats);
         prepared.multiply_auto_into(a,work_auto,automatic,true);
+        if(p==1||p==2||p==7)
+            require(automatic.scalar_workspace,"zero/one-row structural dispatch");
+        if(p==5&&k>=8)
+            require(!automatic.scalar_workspace,"dense support must retain owning kernel");
         require(out==expected&&no_simd==expected&&
                 work_scalar.output==expected&&work_auto.output==expected,
                 "GMP prepared-right exact parity");
