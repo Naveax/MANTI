@@ -19,7 +19,19 @@ jobs:
         sanitize: ['OFF', 'ON']
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libgmp-dev
+      - name: Install GMP without unrelated blocked Microsoft APT source
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GitHub ubuntu-24.04 images may contain an unrelated Microsoft
+          # repository returning 403. Keep Ubuntu APT signature checks on.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y libgmp-dev
       - run: cmake -S backends/runtime/v75 -B build-v75 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v75 --parallel 2
       - shell: bash
