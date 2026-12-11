@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 using namespace manti::matrix190;
+using namespace manti;
 using Clock=std::chrono::steady_clock;
 static std::int64_t elapsed(Clock::time_point start,Clock::time_point stop){
     return std::chrono::duration_cast<std::chrono::nanoseconds>(stop-start).count();
@@ -69,6 +70,20 @@ int main(){
             previous.multiply_into(warm_a,old_workspace,old);
             (void)prepared.multiply(warm_a,st);
             (void)previous.multiply(warm_a,old);
+            unsigned isa=0;
+            auto bounds=matrix176::validate(s,warm_a,b);
+            (void)matrix176::dense(s,warm_a,b,bounds,true,isa);
+            matrix178::Stats st178;
+            matrix184::Stats st184;
+            matrix186::Stats st186;
+            matrix188::Stats st188;
+            (void)matrix178::multiply(s,warm_a,b,st178);
+            (void)matrix184::multiply(s,warm_a,b,st184);
+            (void)matrix186::multiply(s,warm_a,b,st186);
+            (void)matrix188::multiply(s,warm_a,b,st188);
+            (void)matrix174::eigen_full(s,warm_a,b);
+            (void)matrix174::flint_full(s,warm_a,b);
+            (void)matrix174::blas_full(s,warm_a,b);
         }
         for(unsigned rep=0;rep<9;++rep){
             Values a(n*n);
