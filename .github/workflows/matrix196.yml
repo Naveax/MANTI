@@ -1,0 +1,54 @@
+name: MANTI V196 exact compact B column reuse benchmark
+on:
+  pull_request:
+    paths: ['backends/matrix/v196/**', '.github/workflows/matrix196.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          # Unrelated Microsoft repo occasionally errors on hosted Ubuntu;
+          # Ubuntu signed APT repository verification stays enabled.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - run: cmake -S backends/matrix/v196 -B build-v196 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v196 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v196 -V --output-on-failure | tee evidence/tests.txt
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev libeigen3-dev libflint-dev; cat build-v196/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v196/bench196 | tee evidence/raw.csv
+          python3 backends/matrix/v196/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v196-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: warn
