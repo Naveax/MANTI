@@ -1,0 +1,5 @@
+# V182 exact low-rank reconstruction optimization
+
+Same full V181 determinant certificate and fallback, with up to four validated 3x3 minors for early high-rank rejection. Nonzero minor proves rejection only; zero minor never proves acceptance. Normalize only the at most two basis rows by their gcd, rescale and reduce coefficients once per output row. Use signed64 reconstruction when the actual basis-output maxima prove the sum-of-absolute-products bound <=INT64_MAX; otherwise signed128. Fractional divisions remain exact with remainder checks. Certificate proves original output bound +/-2^49. Coefficients <=2^61, numerator <=2^111. All original input validation retained. Explicit counts for early rejection, integer/fast/wide rows and normalized basis.
+
+648 inherited GMP cases with updated row-accounting, genuine fractional lattice case, exact early minor rejection and endpoint/invalid input tests. Same 240 fixed profiles, 38 full routes, 82080 timings/compiler, no new tuned fixtures or threshold change. Compare against V181, V178 and every prior route. Experimental, no default or migration change.
