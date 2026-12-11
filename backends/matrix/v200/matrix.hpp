@@ -84,7 +84,7 @@ inline std::optional<Candidate> candidate(Shape s,const Values& b){
     }
     if(c.active==0){
         c.route=Route::exact_zero;
-        c.b.clear();
+        std::vector<std::int32_t>().swap(c.b); // zero retained B bytes
     }else if(c.active==1){
         c.route=Route::exact_singleton;
         if(tiny){
