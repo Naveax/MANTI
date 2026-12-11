@@ -1,0 +1,204 @@
+#include "matrix.hpp"
+#include "../v188/matrix.hpp"
+#include "../v174/market.hpp"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+using namespace manti;
+using namespace manti::matrix194;
+using Clock=std::chrono::steady_clock;
+static std::int64_t nanos(Clock::time_point a,Clock::time_point b){
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(b-a).count();
+}
+int main(){
+    Eigen::setNbThreads(1);
+    flint_set_num_threads(1);
+    std::mt19937_64 rng(194501),order_rng(194502);
+    std::uint64_t checksum=0;
+    std::cout<<"n,profile,route,rep,ns,prep194_ns,prep193_ns,prep192_ns,"
+                "prep191_ns,prep190_ns,first194_ns,chosen,bytes_right,"
+                "bytes_workspace,wide_avx2,stage\n";
+    for(std::size_t n:{16u,64u,128u,256u})
+    for(unsigned profile=0;profile<12;++profile){
+        Shape s{n,n,n};
+        const I mag=profile==1?32767:
+                    (profile==2||profile==11)?(I(1)<<20):63;
+        Values b(n*n);
+        for(auto& x:b)x=I(rng()%(2*mag+1))-mag;
+        if(profile==3)std::fill(b.begin(),b.end(),0);
+        if(profile==4){
+            std::fill(b.begin(),b.end(),0);
+            b[0]=mag;
+        }
+        if(profile==5||profile==6){
+            const std::size_t active=profile==5?n/4:n/2;
+            for(std::size_t k=active;k<n;++k)
+                std::fill_n(b.begin()+k*n,n,0);
+        }
+        if(profile==7||profile==8||profile==11){
+            const auto unique=profile==7?4u:
+                              profile==8?8u:4u;
+            for(std::size_t j=unique;j<n;++j)
+                for(std::size_t k=0;k<n;++k)
+                    b[k*n+j]=b[k*n+(j%unique)];
+        }
+        if(profile==9){
+            for(std::size_t k=n/2;k<n;++k)
+                std::fill_n(b.begin()+k*n,n,0);
+            for(std::size_t j=4;j<n;++j)
+                for(std::size_t k=0;k<n;++k)
+                    b[k*n+j]=b[k*n+(j%4)];
+        }
+        if(profile==10)
+            for(std::size_t k=7;k<n;k+=8)
+                std::fill_n(b.begin()+k*n,n,0);
+
+        Values first_a(n*n);
+        for(auto& x:first_a)x=I(rng()%(2*mag+1))-mag;
+        const auto first_expected=matrix166::full({n,n,n},first_a,b);
+
+        const auto p0=Clock::now();
+        PreparedRight current(s,b);
+        const auto p1=Clock::now();
+        Workspace current_ws;
+        Stats current_stats;
+        const auto f0=Clock::now();
+        current.multiply_into(first_a,current_ws,current_stats);
+        const auto f1=Clock::now();
+        if(current.output(current_ws)!=first_expected)
+            throw std::runtime_error("V194 measured first call parity");
+
+        matrix193::PreparedRight old193(s,b);
+        const auto p2=Clock::now();
+        matrix192::PreparedRight old192(s,b);
+        const auto p3=Clock::now();
+        matrix191::PreparedRight old191(s,b);
+        const auto p4=Clock::now();
+        matrix190::PreparedRight old190(s,b);
+        const auto p5=Clock::now();
+        matrix189::PreparedRight old189(s,b);
+        matrix193::Workspace w193;
+        matrix192::Workspace w192;
+        matrix191::Workspace w191;
+        matrix190::Workspace w190;
+        const auto prep194=nanos(p0,p1),prep193=nanos(f1,p2),
+                   prep192=nanos(p2,p3),prep191=nanos(p3,p4),
+                   prep190=nanos(p4,p5),first194=nanos(f0,f1);
+        const auto chosen=unsigned(current.route());
+        const auto bytes_right=current.right_payload_bytes();
+
+        {
+            current.multiply_into(first_a,current_ws,current_stats);
+            (void)current.multiply(first_a,current_stats);
+            current.multiply_into(first_a,current_ws,current_stats,false);
+            matrix193::Stats s193;
+            matrix192::Stats s192;
+            matrix191::Stats s191;
+            matrix190::Stats s190;
+            matrix189::Stats s189;
+            old193.multiply_into(first_a,w193,s193);
+            old192.multiply_into(first_a,w192,s192);
+            old191.multiply_into(first_a,w191,s191);
+            old190.multiply_auto_into(first_a,w190,s190);
+            (void)old189.multiply(first_a,s189);
+            unsigned isa=0;
+            const auto bounds=matrix176::validate(s,first_a,b);
+            (void)matrix176::dense(s,first_a,b,bounds,true,isa);
+            matrix178::Stats r178;matrix184::Stats r184;
+            matrix186::Stats r186;matrix188::Stats r188;
+            (void)matrix178::multiply(s,first_a,b,r178);
+            (void)matrix184::multiply(s,first_a,b,r184);
+            (void)matrix186::multiply(s,first_a,b,r186);
+            (void)matrix188::multiply(s,first_a,b,r188);
+            (void)matrix174::eigen_full(s,first_a,b);
+            (void)matrix174::flint_full(s,first_a,b);
+            (void)matrix174::blas_full(s,first_a,b);
+        }
+        const auto bytes_workspace=PreparedRight::workspace_capacity_bytes(current_ws);
+        for(unsigned rep=0;rep<9;++rep){
+            Values a(n*n);
+            for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
+            const auto exact=matrix166::full({n,n,n},a,b);
+            std::array<unsigned,16> order{
+                0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+            };
+            std::shuffle(order.begin(),order.end(),order_rng);
+            for(unsigned route:order){
+                Values owned;
+                const Values* answer=&owned;
+                unsigned isa=0,wide=2;
+                Stats st194;
+                matrix193::Stats st193;
+                matrix192::Stats st192;
+                matrix191::Stats st191;
+                matrix190::Stats st190;
+                matrix189::Stats st189;
+                const auto begin=Clock::now();
+                switch(route){
+                case 0:
+                    current.multiply_into(a,current_ws,st194);
+                    answer=&current.output(current_ws);
+                    wide=st194.wide_avx2?1:0;
+                    break;
+                case 1:
+                    owned=current.multiply(a,st194);
+                    wide=st194.wide_avx2?1:0;
+                    break;
+                case 2:
+                    current.multiply_into(a,current_ws,st194,false);
+                    answer=&current.output(current_ws);
+                    wide=0;
+                    break;
+                case 3:
+                    old193.multiply_into(a,w193,st193);
+                    answer=&w193.output;break;
+                case 4:
+                    old192.multiply_into(a,w192,st192);
+                    answer=&old192.output(w192);break;
+                case 5:
+                    old191.multiply_into(a,w191,st191);
+                    answer=&w191.output;break;
+                case 6:
+                    old190.multiply_auto_into(a,w190,st190);
+                    answer=&w190.output;break;
+                case 7:owned=old189.multiply(a,st189);break;
+                case 8:{
+                    const auto bounds=matrix176::validate(s,a,b);
+                    owned=matrix176::dense(s,a,b,bounds,true,isa);
+                    break;
+                }
+                case 9:{matrix178::Stats st;
+                    owned=matrix178::multiply(s,a,b,st);break;}
+                case 10:{matrix184::Stats st;
+                    owned=matrix184::multiply(s,a,b,st);break;}
+                case 11:{matrix186::Stats st;
+                    owned=matrix186::multiply(s,a,b,st);break;}
+                case 12:{matrix188::Stats st;
+                    owned=matrix188::multiply(s,a,b,st);break;}
+                case 13:owned=matrix174::eigen_full(s,a,b);break;
+                case 14:owned=matrix174::flint_full(s,a,b);break;
+                case 15:owned=matrix174::blas_full(s,a,b);break;
+                default:throw std::logic_error("invalid V194 benchmark route");
+                }
+                const auto end=Clock::now();
+                if(*answer!=exact)
+                    throw std::runtime_error("V194 same-run exact benchmark parity");
+                checksum^=std::uint64_t((*answer)[(profile+rep)%answer->size()])
+                        +std::uint64_t(route+1)*194;
+                std::cout<<n<<','<<profile<<','<<route<<','<<rep<<','
+                         <<nanos(begin,end)<<','<<prep194<<','
+                         <<prep193<<','<<prep192<<','<<prep191<<','
+                         <<prep190<<','<<first194<<','<<chosen<<','
+                         <<bytes_right<<','<<bytes_workspace<<','
+                         <<wide<<','<<(profile<4?0:profile<8?1:2)
+                         <<'\n';
+            }
+        }
+    }
+    std::cerr<<"checksum "<<checksum<<"\n";
+    std::cout<<"ALL_PARITY_PASS\n";
+}
