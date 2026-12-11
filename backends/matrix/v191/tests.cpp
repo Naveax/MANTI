@@ -80,7 +80,7 @@ int main(){
             ++single;
         }
         if(prepared.has_cached_pairs()&&mag<=32767&&
-           matrix172::avx2_available()){
+           manti::matrix172::avx2_available()){
             require(bench.cache_used&&bench.isa>=11,
                     "available paired cache not selected");
             ++cached;
