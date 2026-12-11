@@ -40,13 +40,14 @@ def audit(lines):
             med=[statistics.median(samples[n,p,r,i][0] for i in range(REPEATS))
                  for r in range(ROUTES)]
             strongest=min(med[1:]);external=min(med[7:10])
-            selected={samples[n,p,0,i][1] for i in range(REPEATS)}
-            probes={samples[n,p,0,i][2] for i in range(REPEATS)}
-            if len(selected)!=1 or len(probes)!=1:
-                raise ValueError("unstable dispatcher decision")
+            # Repetitions may deliberately change B. A runtime dispatcher
+            # must be allowed to choose a different correct route per input.
+            decisions=Counter(samples[n,p,0,i][1] for i in range(REPEATS))
+            probes=[samples[n,p,0,i][2] for i in range(REPEATS)]
             profiles.append(dict(n=n,profile=p,stage=("train" if p<4 else
                  "validation" if p<8 else "blind"),median_ns=med,
-                 selected=next(iter(selected)),sampled_reads=next(iter(probes)),
+                 route_counts={str(k):v for k,v in decisions.items()},
+                 sampled_reads_median=statistics.median(probes),
                  strongest=strongest/med[0],external=external/med[0],
                  best_control=1+min(range(ROUTES-1),key=lambda i:med[i+1])))
     summary={}
@@ -57,7 +58,7 @@ def audit(lines):
             external_median=statistics.median(x["external"] for x in subset),
             wins_strongest=sum(x["strongest"]>1 for x in subset),
             wins_external=sum(x["external"]>1 for x in subset),
-            route_counts=dict(Counter(str(x["selected"]) for x in subset)),
+            route_counts=dict(sum((Counter(x["route_counts"]) for x in subset),Counter())),
             worst=min(x["strongest"] for x in subset),
             best=max(x["strongest"] for x in subset))
     return dict(samples=len(samples),profiles=profiles,summary=summary)
