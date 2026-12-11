@@ -15,7 +15,7 @@ using matrix197::Shape;
 
 enum class Route : unsigned {
     tiny32_direct=0, narrow191_direct=1, wide194_direct=2,
-    reduced190_direct=3, previous197=4
+    reduced190_direct=3, previous197=4, periodic4_direct=5
 };
 struct Classification {
     Route selected=Route::previous197;
@@ -29,6 +29,7 @@ struct Workspace {
     Values wide_output;
     matrix190::Workspace reduced;
     matrix197::Workspace legacy;
+    matrix196::Workspace periodic;
 };
 struct Stats {
     Route route=Route::previous197;
@@ -106,7 +107,7 @@ public:
 class PreparedRight {
     using Engines=std::variant<TinyDenseRight,matrix191::PreparedRight,
         matrix194::Wide32Prepared,matrix190::PreparedRight,
-        matrix197::PreparedRight>;
+        matrix197::PreparedRight,matrix196::Periodic4Right>;
     Shape s_{};
     Classification cls_{};
     Engines engine_;
@@ -169,6 +170,10 @@ class PreparedRight {
                !matrix196::Periodic4Right::exact_candidate(s,b))
                 c.selected=Route::reduced190_direct;
         }
+        if(c.selected==Route::previous197&&s.n>=8&&
+           c.active_b_rows>=2&&c.sampled_column_classes<=4&&
+           matrix196::Periodic4Right::exact_candidate(s,b))
+            c.selected=Route::periodic4_direct;
         return c;
     }
     static Engines construct(Shape s,const Values& b,Route route){
@@ -183,6 +188,8 @@ class PreparedRight {
             return Engines(std::in_place_index<3>,s,b);
         case Route::previous197:
             return Engines(std::in_place_index<4>,s,b);
+        case Route::periodic4_direct:
+            return Engines(std::in_place_index<5>,s,b);
         }
         throw std::logic_error("unknown v198 route");
     }
@@ -207,6 +214,8 @@ public:
             return std::get<3>(engine_).stored_elements()*sizeof(I);
         case Route::previous197:
             return std::get<4>(engine_).right_payload_bytes();
+        case Route::periodic4_direct:
+            return std::get<5>(engine_).right_payload_bytes();
         }
         return 0;
     }
@@ -215,7 +224,8 @@ public:
                 w.wide_output.capacity()+w.reduced.compact.capacity()+
                 w.reduced.output.capacity())*sizeof(I)+
                w.narrow.packed_a.capacity()*sizeof(std::int32_t)+
-               matrix197::PreparedRight::workspace_capacity_bytes(w.legacy);
+               matrix197::PreparedRight::workspace_capacity_bytes(w.legacy)+
+               matrix196::PreparedRight::workspace_capacity_bytes(w.periodic);
     }
     const Values& output(const Workspace& w)const noexcept{
         switch(route()){
@@ -224,6 +234,7 @@ public:
         case Route::wide194_direct:return w.wide_output;
         case Route::reduced190_direct:return w.reduced.output;
         case Route::previous197:return std::get<4>(engine_).output(w.legacy);
+        case Route::periodic4_direct:return w.periodic.output;
         }
         return w.tiny_output;
     }
@@ -232,6 +243,14 @@ public:
         if(&a==&w.tiny_output||&a==&w.narrow.output||
            &a==&w.wide_output||&a==&w.reduced.compact||
            &a==&w.reduced.output||
+           &a==&w.periodic.output||
+           &a==&w.periodic.legacy.compact||
+           &a==&w.periodic.legacy.output||
+           &a==&w.periodic.legacy.packed_a||
+           &a==&w.periodic.legacy.legacy.reduced.compact||
+           &a==&w.periodic.legacy.legacy.reduced.output||
+           &a==&w.periodic.legacy.legacy.narrow.output||
+           &a==&w.periodic.legacy.legacy.wide_output||
            &a==&w.legacy.output||
            &a==&w.legacy.legacy.output||
            &a==&w.legacy.legacy.legacy.compact||
@@ -292,6 +311,16 @@ public:
             next.reused_output=inner.reused_output;
             break;
         }
+        case Route::periodic4_direct:{
+            matrix196::Stats inner;
+            std::get<5>(engine_).multiply_into(
+                a,w.periodic,inner,allow_avx2);
+            next.original_a_reads=inner.original_a_reads;
+            next.products=inner.products;
+            next.isa=inner.isa;
+            next.reused_output=inner.output_reused;
+            break;
+        }
         }
         next.workspace_capacity_bytes=workspace_capacity_bytes(w);
         st=next;
@@ -305,6 +334,7 @@ public:
         case Route::wide194_direct:return std::move(w.wide_output);
         case Route::reduced190_direct:return std::move(w.reduced.output);
         case Route::previous197:return std::get<4>(engine_).output(w.legacy);
+        case Route::periodic4_direct:return std::move(w.periodic.output);
         }
         throw std::logic_error("v198 output route");
     }
