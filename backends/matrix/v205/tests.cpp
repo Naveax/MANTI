@@ -153,7 +153,7 @@ int main(){
     // odd support, retained B immutability and scratch reuse across owners.
     std::size_t mixed=0,fma_exec=0,hybrid_routes=0;
     const bool simd=preferred()!=Isa::scalar;
-    const bool has_fma=matrix202::fma512_available()||matrix202::fma256_available();
+    const bool has_fma=manti::matrix202::fma512_available()||manti::matrix202::fma256_available();
     for(I bm:{I(63),I(4095),I(32767),I(32768)}){
         Shape s{64,65,64};
         Values b(s.k*s.n),a(s.m*s.k);
@@ -197,6 +197,39 @@ int main(){
         p2.multiply_into(a,w,st);
         require(p2.output(w)==oracle(s,a,b2),"V205 cross-owner workspace");
     }
+    // Deterministic actual-A boundary: maxB=4095 and maxA=32767
+    // permits exactly eight pairs; maxA=32768 still permits eight.
+    // Wide A must instead convert the original narrow packed B.
+    if(simd&&has_fma){
+        Shape sh{64,65,64};
+        Values bb(sh.k*sh.n),aa(sh.m*sh.k);
+        for(auto& x:bb)x=I(rng()%8191)-4095;
+        bb[0]=4095;
+        std::fill_n(bb.begin()+7*sh.n,sh.n,I{0});
+        std::fill_n(bb.begin()+11*sh.n,sh.n,I{0});
+        PreparedRight p(sh,bb);
+        require(p.route()==Route::integer_panel,"V205 exact threshold B");
+        Workspace w;Stats st;
+        for(I edge:{I(32767),I(-32768),I(1)<<20,I(63)}){
+            std::fill(aa.begin(),aa.end(),edge);
+            p.multiply_into(aa,w,st);
+            require(p.output(w)==oracle(sh,aa,bb),"V205 threshold parity");
+            if(edge==(I(1)<<20)){
+                require((st.isa==44||st.isa==45)&&st.pair_budget_used==0,"V205 wide A conversion receipt");
+                require(w.fma_scratch.size()==63*sh.n,"V205 compact scratch size");
+            }else{
+                require(st.isa==unsigned(preferred()),"V205 integer boundary receipt");
+                require(st.pair_budget_used==(edge==63?32u:8u),"V205 exact eight-pair receipt");
+            }
+            const auto saved=w.panel_output;
+            const auto compact=w.compact_a;
+            const auto scratch=w.fma_scratch;
+            bool rejected=false;
+            try{p.multiply_into(w.compact_a,w,st);}catch(const std::invalid_argument&){rejected=true;}
+            require(rejected&&w.panel_output==saved&&w.compact_a==compact&&w.fma_scratch==scratch,"V205 compact alias");
+        }
+        std::cout<<"V205 deterministic_threshold_cases=4 PASS\n";
+    }else std::cout<<"V205 deterministic_threshold_cases=0 UNSUPPORTED\n";
     require(mixed==20,"V205 mixed coverage");
     std::cout<<"V205 mixed_cases="<<mixed<<" hybrid_routes="<<hybrid_routes<<" fma_execution_receipts="<<fma_exec<<"\n";
     std::cout<<"V205 GMP cases="<<cases<<" new_panel="<<panel<<" fallback="<<fallback<<" unsafe_pair_fallback="<<unsafe<<" wide_A_fallback="<<wide<<"\n";
