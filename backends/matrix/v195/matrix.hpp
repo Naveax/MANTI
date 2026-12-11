@@ -164,7 +164,7 @@ public:
              ((cols_>=8&&
                std::uint64_t(s_.m)*active_*cols_>=32768)||
               (cols_==4&&
-               std::uint64_t(s_.m)*active_*cols_>=8192))&&
+               std::uint64_t(s_.m)*active_*cols_>=512))&&
              matrix172::avx2_available();
 #endif
         next.output_reused=output.capacity()>=s_.m*s_.n &&

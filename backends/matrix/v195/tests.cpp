@@ -185,6 +185,31 @@ int main(){
         throw std::runtime_error("invalid unsampled B accepted");}
     catch(const std::range_error&){}
 
+    // The 16x16 repeated-column case formerly paid scalar packing cost.
+    // Verify its compact AVX2 threshold and exactness independently.
+    Shape small_s{16,16,16};
+    Values small_a(small_s.m*small_s.k,32767);
+    Values small_b(small_s.k*small_s.n);
+    for(std::size_t k=0;k<small_s.k;++k)
+        for(std::size_t j=0;j<small_s.n;++j)
+            small_b[k*small_s.n+j]=I(k*5+j%4)-100;
+    PreparedRight small_compact(small_s,small_b);
+    require(small_compact.route()==Route::exact_compact_columns,
+            "tiny four-column exact admission");
+    Workspace small_ws;Stats small_st;
+    small_compact.multiply_into(small_a,small_ws,small_st);
+    require(small_compact.output(small_ws)==
+                oracle(small_s,small_a,small_b),
+            "tiny four-column exact GMP");
+    if(manti::matrix172::avx2_available())
+        require(small_st.compact_simd,
+                "tiny four-column AVX2 threshold");
+    small_compact.multiply_into(small_a,small_ws,small_st,false);
+    require(!small_st.compact_simd&&
+            small_compact.output(small_ws)==
+                oracle(small_s,small_a,small_b),
+            "tiny four-column scalar exact");
+
     // Four exact columns must support odd k and 4/2/1 A row tiles,
     // including full signed20 products and no-AVX2 exact fallback.
     Shape four_s{65,33,64};
