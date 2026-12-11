@@ -95,14 +95,11 @@ class SupportFmaRight {
     Shape original_{}, reduced_{};
     std::vector<std::uint16_t> active_;
     std::vector<double> packed_;
-public:
-    // Public callers must use the fully validating constructor. An
-    // externally supplied index list can never authorize elimination.
-    SupportFmaRight(Shape s,const Values& b):original_(s){
+    static Support checked_support(Shape s,const Values& b){
         if(!s.m||!s.k||!s.n||s.m>512||s.k>512||s.n>512||
            s.n%16||b.size()!=s.k*s.n)
             throw std::invalid_argument("v203 direct B shape");
-        active_.reserve(s.k);
+        Support proof;
         for(std::size_t k=0;k<s.k;++k){
             bool nonzero=false;
             for(std::size_t j=0;j<s.n;++j){
@@ -111,9 +108,19 @@ public:
                     throw std::range_error("v203 direct B signed20");
                 nonzero|=x!=0;
             }
-            if(nonzero)active_.push_back(static_cast<std::uint16_t>(k));
+            if(nonzero)proof.rows[proof.count++]=
+                static_cast<std::uint16_t>(k);
         }
-        reduced_={s.m,active_.size(),s.n};
+        return proof;
+    }
+
+    // Private constructor: the proof may ONLY originate in a complete
+    // validated scan of this exact B during PreparedRight construction.
+    // Public callers cannot forge a support proof or skip validation.
+    friend class PreparedRight;
+    SupportFmaRight(Shape s,const Values& b,const Support& proof):
+        original_(s),reduced_{s.m,proof.count,s.n},
+        active_(proof.rows.begin(),proof.rows.begin()+proof.count){
         packed_.resize(reduced_.k*s.n);
         for(std::size_t j=0;j<s.n;j+=16)
             for(std::size_t q=0;q<reduced_.k;++q)
@@ -121,6 +128,9 @@ public:
                     packed_[(j/16)*reduced_.k*16+q*16+lane]=
                         double(b[std::size_t(active_[q])*s.n+j+lane]);
     }
+public:
+    SupportFmaRight(Shape s,const Values& b):
+        SupportFmaRight(s,b,checked_support(s,b)){}
     std::size_t retained_bytes()const noexcept{
         return packed_.capacity()*sizeof(double)+
                active_.capacity()*sizeof(std::uint16_t);
@@ -196,14 +206,19 @@ class PreparedRight {
     Shape s_{};
     Route route_=Route::previous202;
     Engines engine_;
-    static Engines make(Shape s,const Values& b,Route r){
-        if(r==Route::exact_fma_panel)
-            return Engines(std::in_place_index<0>,s,b);
+    static Engines make(Shape s,const Values& b,Route& r){
+        const auto proof=classify(s,b);
+        if(proof){
+            r=Route::exact_fma_panel;
+            return Engines(std::in_place_index<0>,
+                SupportFmaRight(s,b,*proof));
+        }
+        r=Route::previous202;
         return Engines(std::in_place_index<1>,s,b);
     }
 public:
     PreparedRight(Shape s,const Values& b):s_(s),
-        route_(classify(s,b)?Route::exact_fma_panel:Route::previous202),
+        route_(Route::previous202),
         engine_(make(s,b,route_)){}
     Shape shape()const noexcept{return s_;}
     Route route()const noexcept{return route_;}
