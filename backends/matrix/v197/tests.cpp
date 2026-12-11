@@ -113,7 +113,7 @@ int main(){
             sparse>0&&legacy>0&&simd>0,
             "V197 GMP coverage");
 
-    Shape s{65,511,129};
+    Shape s{65,511,63};
     Values a(s.m*s.k),b(s.k*s.n,0);
     for(std::size_t i=0;i<a.size();++i)
         a[i]=(i%3==0)?-(I(1)<<20):(I(1)<<20);
@@ -124,7 +124,7 @@ int main(){
                 (I(1)<<20)-I((k*17+j*13)%1021);
     PreparedRight engine(s,b);
     require(engine.route()==Route::sparse_stream,
-            "wide signed20 sparse B selected");
+            "wide signed20 L1-budget sparse B selected");
     const auto expected=oracle(s,a,b);
     b.assign(b.size(),-17);
     Workspace w;Stats st;
@@ -231,6 +231,6 @@ int main(){
              <<" singleton="<<singletons
              <<" sparse="<<sparse<<" legacy="<<legacy
              <<" sparse_AVX2="<<simd
-             <<" k511n129=PASS periodic_preserved=PASS"
+             <<" k511n63=PASS periodic_preserved=PASS"
              <<" invalid=PASS k512=PASS ALL_PARITY_PASS\n";
 }

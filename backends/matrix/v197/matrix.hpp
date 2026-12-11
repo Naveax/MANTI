@@ -216,8 +216,13 @@ class PreparedRight {
             c.selected=Route::zero_b;
         else if(c.active_b_rows==1)
             c.selected=Route::singleton_b;
-        else if(c.active_b_rows*2<=s.k&&s.k>=8&&
-                std::uint64_t(s.m)*s.n>=256){
+        else if(c.active_b_rows*4<=s.k&&s.k>=8&&
+                s.n>=32&&s.m>=32&&
+                std::uint64_t(s.m)*s.n>=2048&&
+                std::uint64_t(s.m)*s.n<=4096){
+            // Workload eligibility is fixed from B support + shape only.
+            // The output vector fits 32 KiB. Larger support/dimensions
+            // keep the proven V196 dense/reduction route.
             // Do NOT replace V196's stronger exact-periodic SIMD path.
             // A periodic hint is not proof; the full V196 check is.
             if(!matrix196::Periodic4Right::exact_candidate(s,b))
