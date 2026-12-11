@@ -38,10 +38,10 @@ int main(){
         ck(meta.bounds.a==bounds.a&&meta.bounds.b==bounds.b,"bounds parity");
         ck(meta.support.size==ref.size&&meta.support.indices==ref.indices&&meta.support.reads==a.size()+b.size(),"metadata parity");
         manti::matrix183::Stats old;ck(manti::matrix183::multiply(s,a,b,old,true,false)==expected,"V183 parity");
-        ck(multiply(s,a,b,x,true,true)==expected,"adaptive");
-        ck(multiply(s,a,b,y,true,false)==expected,"forced");
-        ck(multiply(s,a,b,z,false,false)==expected,"scalar");
-        ck(multiply(s,a,b,w,true,false,true)==expected,"forced collision");
+        ck(manti::matrix185::multiply(s,a,b,x,true,true)==expected,"adaptive");
+        ck(manti::matrix185::multiply(s,a,b,y,true,false)==expected,"forced");
+        ck(manti::matrix185::multiply(s,a,b,z,false,false)==expected,"scalar");
+        ck(manti::matrix185::multiply(s,a,b,w,true,false,true)==expected,"forced collision");
         if(p==1)ck(y.support_mode==2&&y.products==0,"zero");
         if(p==2)ck(y.support_mode==3&&y.active==1,"singleton");
         if(p>=3){
@@ -56,10 +56,10 @@ int main(){
     }
     // Active k are 0 and 1; discarded input is still range checked.
     Stats sentinel;sentinel.products=77;sentinel.compact_products=99;
-    try{multiply({2,4,2},{1,1,0,INT64_MIN,1,1,0,0},{1,1,1,1,0,0,0,0},sentinel,true,false);throw std::logic_error("invalid accepted");}catch(const std::range_error&){}
+    try{manti::matrix185::multiply({2,4,2},{1,1,0,INT64_MIN,1,1,0,0},{1,1,1,1,0,0,0,0},sentinel,true,false);throw std::logic_error("invalid accepted");}catch(const std::range_error&){}
     ck(sentinel.products==77&&sentinel.compact_products==99,"transaction");
     // Range checking must not be skipped for zero-contribution B slices.
-    try{multiply({2,4,2},{1,0,0,0,1,0,0,0},{1,1,0,0,INT64_MAX,0,0,0},sentinel,true,false);throw std::logic_error("invalid B accepted");}catch(const std::range_error&){}
+    try{manti::matrix185::multiply({2,4,2},{1,0,0,0,1,0,0,0},{1,1,0,0,INT64_MAX,0,0,0},sentinel,true,false);throw std::logic_error("invalid B accepted");}catch(const std::range_error&){}
     ck(sentinel.products==77&&sentinel.compact_products==99,"transaction B");
     try{inspect({0,1,1},{},{0});throw std::logic_error("invalid shape accepted");}catch(const std::invalid_argument&){}
     ck(cases==648&&compact&&reduced&&zero,"coverage");
