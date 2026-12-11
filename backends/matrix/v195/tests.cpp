@@ -110,6 +110,10 @@ int main(){
     Values a(s.m*s.k,3),b(s.k*s.n,7);
     for(std::size_t t=4;t<s.k;++t)
         std::fill_n(b.begin()+t*s.n,s.n,0);
+    // Four genuinely distinct exact B columns, each repeated across n.
+    for(std::size_t t=0;t<4;++t)
+        for(std::size_t j=0;j<4;++j)
+            b[t*s.n+j]=I(7+t*5+j*11);
     for(std::size_t j=4;j<s.n;++j)
         for(std::size_t t=0;t<s.k;++t)
             b[t*s.n+j]=b[t*s.n+(j%4)];
