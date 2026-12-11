@@ -58,7 +58,7 @@ int main(){
 
         Values first_a(n*n);
         for(auto& x:first_a)x=I(rng()%(2*mag+1))-mag;
-        const auto first_expected=matrix166::full(s,first_a,b);
+        const auto first_expected=matrix166::full({n,n,n},first_a,b);
 
         const auto p0=Clock::now();
         PreparedRight prepared(s,b);
@@ -118,7 +118,7 @@ int main(){
         for(unsigned rep=0;rep<9;++rep){
             Values a(n*n);
             for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
-            const auto expected=matrix166::full(s,a,b);
+            const auto expected=matrix166::full({n,n,n},a,b);
             std::array<unsigned,15> order{0,1,2,3,4,5,6,7,8,9,
                                            10,11,12,13,14};
             std::shuffle(order.begin(),order.end(),order_rng);
