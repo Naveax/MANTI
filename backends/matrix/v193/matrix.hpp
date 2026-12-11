@@ -226,12 +226,24 @@ public:
 #endif
             if(!simd){
                 std::fill(w.output.begin(),w.output.end(),I{0});
+                // A and the immutable private B cannot share storage with
+                // output. Restrict local pointers to enable loop vectorizing
+                // without the conservative vector-object alias checks.
+#if defined(__GNUC__) || defined(__clang__)
+                const I* __restrict__ lhs=a.data();
+                const I* __restrict__ rhs=right_.data();
+                I* __restrict__ dst=w.output.data();
+#else
+                const I* lhs=a.data();
+                const I* rhs=right_.data();
+                I* dst=w.output.data();
+#endif
                 for(std::size_t i=0;i<shape_.m;++i)
                     for(std::size_t k=0;k<shape_.k;++k){
-                        const I x=a[i*shape_.k+k];
+                        const I x=lhs[i*shape_.k+k];
                         for(std::size_t j=0;j<shape_.n;++j)
-                            w.output[i*shape_.n+j]+=
-                                x*right_[k*shape_.n+j];
+                            dst[i*shape_.n+j]+=
+                                x*rhs[k*shape_.n+j];
                     }
             }
         }
