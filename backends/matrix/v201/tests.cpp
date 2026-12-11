@@ -176,6 +176,29 @@ int main(){
     require(adversarial.output(aw)==oracle(odd,a,collision),
             "sample-equivalent B columns never silently merged");
 
+    // The fallback V200 branch performs its own complete alias rejection,
+    // without V201 walking nested workspaces a second time.
+    Shape fallback_shape{16,16,16};
+    Values fallback_a(256,17),fallback_b(256,23);
+    PreparedRight fallback_engine(fallback_shape,fallback_b);
+    require(fallback_engine.route()==Route::previous200,
+            "small dense fallback must remain V200");
+    Workspace fallback_workspace;
+    Stats fallback_stats;
+    fallback_engine.multiply_into(
+        fallback_a,fallback_workspace,fallback_stats);
+    const auto saved=fallback_engine.output(fallback_workspace);
+    const auto saved_products=fallback_stats.products;
+    try{
+        fallback_engine.multiply_into(
+            fallback_workspace.legacy.output,
+            fallback_workspace,fallback_stats);
+        throw std::runtime_error("fallback nested output alias accepted");
+    }catch(const std::invalid_argument&){}
+    require(fallback_engine.output(fallback_workspace)==saved&&
+            fallback_stats.products==saved_products,
+            "V200 fallback alias transaction");
+
     Shape widebound{2,512,9};
     Values maxa(widebound.m*widebound.k,I(1)<<20),
            maxb(widebound.k*widebound.n,I(1)<<20);

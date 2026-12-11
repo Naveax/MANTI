@@ -231,8 +231,13 @@ public:
     }
     void multiply_into(const Values& a,Workspace& w,Stats& st,
                        bool allow_avx2=true)const{
-        if(&a==&w.panel_output||&a==&w.legacy.output||
-           matrix200::alias_199(a,w.legacy.legacy))
+        // When delegating, V200 validates every alias within its own
+        // workspace before changing anything. Do not perform its costly
+        // nested alias scan twice on every hot multiply.
+        if(&a==&w.panel_output||
+           (route_==Route::wide_panel6row&&
+            (&a==&w.legacy.output||
+             matrix200::alias_199(a,w.legacy.legacy))))
             throw std::invalid_argument("v201 A aliases workspace");
         Stats next;
         next.route=route_;
