@@ -1,0 +1,15 @@
+# V190 — exact prepared B zero-support elimination
+
+**Experimental research engine. No default selection and no SÜTLAÇ port.**
+
+V190 extends the V189 immutable prepared-right design: one validation pass over **every** B value records exactly zero B rows (inner axes), allowing elimination of products on those rows for **every future A**. When the eliminated fraction is too small, it retains all original B rows to avoid needless A packing. On the active B rows, V178's fully verified representative-axis machinery can collapse truly identical B columns. Hashes and sampled coordinates are only candidate filters; full column equality is required. All original A elements, even those on eliminated axes, are validated every call.
+
+PreparedRight owns the resulting immutable packed B. It never relies on a pointer into the original B. The `multiply` route uses the proven V176 exact SIMD/scalar kernel after optional compact-A packing. The `multiply_scalar_into` path uses caller-owned vector capacities and explicit exact signed64 sums. The structure-only, **real** `multiply_auto_into` route uses scalar workspace only on zero/one-row supports or when both inner rows and representative columns shrink by at least half, and otherwise delegates to the exact SIMD-capable owning route. It does not run a per-call benchmark or choose hindsight's fastest result.
+
+A zero B matrix returns exact zeros without invoking a zero-width multiplication. The bounded contract remains dimensions 1..512, each input magnitude <=2^20, output exact signed64 (maximum absolute dot <=2^49). Invalid shapes, values and workspace aliases are rejected before mutations; output ownership and Stats-on-failure are preserved. Allocation failure is not promised to preserve the workspace; callers must use a separate Workspace per concurrent invocation.
+
+**Correctness:** 1,536 independent GMP exact matrix cases per compiler and sanitizer job, including all-zero B, one active B row, many zero B rows, equal columns, forced hash collision, dense random, ISA on/off, immutable B, invalid eliminated-coordinate inputs, workspace capacity reuse, alias rejection and signed64 dimension-512 boundary. The existing engines remain unchanged.
+
+**Performance:** B is prepared once and retained across different A inputs. Benchmarks cover four sizes (16/64/128/256), 12 fixtures split 4/4/4 into train/validation/public held-out groups, 13 same-run exact routes and 9 randomized-order repetitions: **5,616 raw timings/compiler**. Comparator routes include V189 both variants, V176, V178, V184, V186, V188, Eigen, FLINT and OpenBLAS. Each timed output is checked against an independent exact full-multiply reference. Preparation times for both V189 and V190 are recorded separately. The audit reports **each** of the three V190 routes independently against the fastest same-run control. `prep + median(warm)` is a labeled amortization estimate, not an independently measured cold first-call time. Neither a best-of-three oracle nor cross-run median division is permitted for general superiority claims.
+
+Correctness and fastest-competitor performance acceptance are separate gates.
