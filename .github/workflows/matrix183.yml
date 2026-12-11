@@ -1,0 +1,43 @@
+name: MANTI V183 exact composed support and representative market
+on:
+  pull_request:
+    paths: ['backends/matrix/v183/**', '.github/workflows/matrix183.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF','ON']
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - run: cmake -S backends/matrix/v183 -B build-v183 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v183 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v183 -V --output-on-failure | tee evidence/tests.txt
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev libeigen3-dev libflint-dev; cat build-v183/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v183/bench183 | tee evidence/raw.csv
+          python3 backends/matrix/v183/audit.py evidence/raw.csv > evidence/audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v183-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: warn
