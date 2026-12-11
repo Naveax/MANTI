@@ -164,7 +164,7 @@ public:
         packed_b_.resize(s.k*s.n);
         const std::size_t ps=s.k*16;
         // Panel-major preparation: privately copy every B element once,
-        // range checking before truncating to binary64.
+        // range checking before exact conversion to binary64.
         for(std::size_t panel=0;panel<s.n/16;++panel)
             for(std::size_t k=0;k<s.k;++k)
                 for(std::size_t lane=0;lane<16;++lane){
@@ -209,7 +209,7 @@ public:
             for(std::size_t i=0;i<s_.m;++i)
                 for(std::size_t panel=0;panel<s_.n/16;++panel){
                     I acc[16]{};
-                    const std::int32_t* rhs=
+                    const double* rhs=
                         packed_b_.data()+panel*s_.k*16;
                     for(std::size_t k=0;k<s_.k;++k){
                         const I x=a[i*s_.k+k];
@@ -295,9 +295,8 @@ public:
         if(&a==&w.panel_output||
            (route_==Route::exact_fma_panel&&
             (&a==&w.legacy.panel_output||
-             ( &a==&w.legacy.panel_output ||
-              &a==&w.legacy.legacy.output ||
-              matrix200::alias_199(a,w.legacy.legacy.legacy)))))
+             &a==&w.legacy.legacy.output||
+             matrix200::alias_199(a,w.legacy.legacy.legacy))))
             throw std::invalid_argument("v202 A aliases workspace");
         Stats next;
         next.route=route_;
