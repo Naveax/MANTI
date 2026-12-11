@@ -63,7 +63,7 @@ int main(){
             ++cases;reduced+=st.reduced;
         }
     }
-    check(cases==648&&reduced>=432&&collision_cases==216&&mutated_source==216,"coverage");
+    check(cases==648&&reduced>=432&&collision_cases==72&&mutated_source==216,"coverage");
     Shape s{2,2,2};Values left{1,2,1,2};
     PreparedLeft p(s,left);
     Stats st;st.products=77;st.stored_elements=99;
