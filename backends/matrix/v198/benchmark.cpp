@@ -153,7 +153,7 @@ int main(){
                 Values owned;
                 const Values* answer=&owned;
                 unsigned isa=0;
-                Stats st197;
+                Stats st198;
                 matrix197::Stats st197;
                 matrix196::Stats st196;
                 matrix195::Stats st195;
@@ -166,12 +166,12 @@ int main(){
                 const auto begin=Clock::now();
                 switch(route){
                 case 0:
-                    current.multiply_into(a,current_ws,st197);
+                    current.multiply_into(a,current_ws,st198);
                     answer=&current.output(current_ws);break;
                 case 1:
-                    owned=current.multiply(a,st197);break;
+                    owned=current.multiply(a,st198);break;
                 case 2:
-                    current.multiply_into(a,current_ws,st197,false);
+                    current.multiply_into(a,current_ws,st198,false);
                     answer=&current.output(current_ws);break;
                 case 3:
                     old197.multiply_into(a,w197,st197);
