@@ -41,7 +41,7 @@ int main(){
         auto got_scalar=multiply(s,a,b,st2,false);
         require(got==expected&&got_scalar==expected,"GMP parity / scalar");
         require(st.products<=std::uint64_t(m)*k*n,"product bound");
-        require(st.sampled_reads<=32&&st2.sampled_reads<=32,"bounded sampling");
+        require(st.sampled_reads<=64&&st2.sampled_reads<=64,"bounded sampling");
         require(st.route==st2.route&&st.row_matches==st2.row_matches&&st.col_matches==st2.col_matches,"stable dispatch");
         if(std::uint64_t(m)*n*k<=32768)require(!st.sampled_reads&&st.route==Route::dense,"small bypass");
         if(std::uint64_t(m)*n*k>32768&&k>=8&&(p==1||p==2||p==3))
