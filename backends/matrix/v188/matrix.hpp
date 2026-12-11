@@ -35,7 +35,7 @@ inline std::size_t hints(std::size_t count,std::size_t width,Read read,
         if(pair[0]==pair[1])continue;
         bool equal=true;
         for(auto k:sample) {
-            ++reads;
+            reads+=2;
             if(read(pair[0],k)!=read(pair[1],k)){equal=false;break;}
         }
         hits+=equal;
