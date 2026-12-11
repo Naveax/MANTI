@@ -20,7 +20,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      - run: sudo apt-get update && sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - shell: bash
+        run: |
+          set -euo pipefail
+          # Ubuntu-hosted workers may ship an unrelated Microsoft apt source
+          # which returns 403 and blocks Ubuntu package installation.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
       - run: cmake -S backends/matrix/v189 -B build-v189 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
       - run: cmake --build build-v189 --parallel 2
       - run: mkdir -p evidence
