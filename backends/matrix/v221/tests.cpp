@@ -43,7 +43,7 @@ int main(){
             }
         }
         const auto expected=oracle(s,a,b);
-        PreparedRight p(s,b);matrix220::PreparedRight old(s,b);
+        PreparedRight p(s,b);manti::matrix220::PreparedRight old(s,b);
         require(p.route()==old.route()&&p.right_payload_bytes()==old.right_payload_bytes(),"V221 admission parity");
         ++engines[p.engine_index()];
         if(s.m<64||s.k<64||s.n<64){require(p.engine_index()==0,"V221 direct small/rectangular fallback");++small;}
