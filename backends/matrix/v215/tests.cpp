@@ -648,7 +648,7 @@ int main(){
     std::cout<<"V215 entry_cases="<<entry_cases<<" entry_rejects="<<entry_rejects<<"\n";
     // Dense dot proof: vector boundaries and scalar tails, both periods,
     // signed20 extremes, invalid A/B and immutable prepared columns.
-    std::size_t dense_cases=0,dense256=0,dense512=0,forced256=0,forced512=0,request_rejects=0;
+    std::size_t dense_cases=0,dense256=0,dense512=0,forced256=0,forced512=0,request_rejects=0,hardware_rejects=0;
     for(std::size_t k:{128u,129u,135u})
     for(std::size_t period:{4u,8u})
     for(bool tail_width:{false,true})
@@ -684,26 +684,61 @@ int main(){
                         "V215 explicit dense AVX512 GMP");
                 ++forced512;
             }
+            // Seed non-output scratch as well: a rejected request cannot modify or reallocate it.
+            forced.compact_a={I(11),I(-12)};forced.tiny_output={I(-13)};
+            forced.fma_scratch={14.0,-15.0};forced.packed_a={16,-17};
             const auto kept=forced.panel_output;const auto receipt=actual;
+            const auto* output_ptr=forced.panel_output.data();
+            const auto* compact_ptr=forced.compact_a.data();
+            const auto* tiny_ptr=forced.tiny_output.data();
+            const auto* fma_ptr=forced.fma_scratch.data();
+            const auto* packed_ptr=forced.packed_a.data();
+            const auto output_cap=forced.panel_output.capacity();
+            const auto compact_cap=forced.compact_a.capacity();
+            const auto tiny_cap=forced.tiny_output.capacity();
+            const auto fma_cap=forced.fma_scratch.capacity();
+            const auto packed_cap=forced.packed_a.capacity();
+            const auto unchanged=[&]{
+                return forced.panel_output==kept&&forced.compact_a==Values{I(11),I(-12)}&&
+                    forced.tiny_output==Values{I(-13)}&&forced.fma_scratch==std::vector<double>{14.0,-15.0}&&
+                    forced.packed_a==std::vector<std::int32_t>{16,-17}&&
+                    forced.panel_output.data()==output_ptr&&forced.compact_a.data()==compact_ptr&&
+                    forced.tiny_output.data()==tiny_ptr&&forced.fma_scratch.data()==fma_ptr&&forced.packed_a.data()==packed_ptr&&
+                    forced.panel_output.capacity()==output_cap&&forced.compact_a.capacity()==compact_cap&&
+                    forced.tiny_output.capacity()==tiny_cap&&forced.fma_scratch.capacity()==fma_cap&&forced.packed_a.capacity()==packed_cap&&
+                    actual.route==receipt.route&&actual.original_a_reads==receipt.original_a_reads&&
+                    actual.active_b_rows==receipt.active_b_rows&&actual.pair_budget_used==receipt.pair_budget_used&&
+                    actual.unique_columns==receipt.unique_columns&&actual.retained_right_payload_bytes==receipt.retained_right_payload_bytes&&
+                    actual.workspace_capacity_bytes==receipt.workspace_capacity_bytes&&actual.products==receipt.products&&
+                    actual.isa==receipt.isa&&actual.panel_avx2==receipt.panel_avx2&&actual.reused_output==receipt.reused_output&&
+                    actual.exact_panel==receipt.exact_panel&&actual.validation_avx2==receipt.validation_avx2&&actual.single_entry==receipt.single_entry;
+            };
+            if(!available(Isa::avx512bw)){
+                bool rejected=false;
+                try{direct->multiply_into(a,forced,actual,true,Isa::avx512bw);}
+                catch(const std::invalid_argument&){rejected=true;}
+                require(rejected&&unchanged(),"V215 hardware unavailable AVX512 unchanged");
+                ++hardware_rejects;
+            }
             for(auto req:{Isa::scalar,Isa::avx512vnni}){
                 bool rejected=false;
                 try{direct->multiply_into(a,forced,actual,true,req);}
                 catch(const std::invalid_argument&){rejected=true;}
-                require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+                require(rejected&&unchanged(),
                         "V215 invalid dense request unchanged");
                 ++request_rejects;
             }
             bool rejected=false;
             try{direct->multiply_into(a,forced,actual,false,Isa::avx2);}
             catch(const std::invalid_argument&){rejected=true;}
-            require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+            require(rejected&&unchanged(),
                     "V215 disabled dense request unchanged");
             ++request_rejects;
             Values invalid=a;invalid.back()=std::numeric_limits<I>::min();
             rejected=false;
             try{direct->multiply_into(invalid,forced,actual,true,Isa::avx2);}
             catch(const std::range_error&){rejected=true;}
-            require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+            require(rejected&&unchanged(),
                     "V215 forced AVX2 invalid A unchanged");
         }
         p.multiply_into(a,w,st,false);
@@ -725,6 +760,8 @@ int main(){
     require(forced256==(available(Isa::avx2)?24u:0u)&&
             forced512==(available(Isa::avx2)&&available(Isa::avx512bw)?24u:0u)&&
             request_rejects==(available(Isa::avx2)?72u:0u),"V215 explicit dense coverage");
+    require(hardware_rejects==(available(Isa::avx2)&&!available(Isa::avx512bw)?24u:0u),"V215 unavailable hardware coverage");
+    std::cout<<"V215 hardware_dense512_rejects="<<hardware_rejects<<"\n";
     std::cout<<"V215 dense_cases="<<dense_cases<<" dense256_receipts="<<dense256<<" dense512_receipts="<<dense512<<"\n";
     std::cout<<"V215 forced_dense256="<<forced256<<" forced_dense512="<<forced512<<" dense_request_rejects="<<request_rejects<<"\n";
     require(mixed==20,"V215 mixed coverage");
