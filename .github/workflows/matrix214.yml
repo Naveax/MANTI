@@ -1,0 +1,56 @@
+name: MANTI V214 exact single-entry support and measured batches
+on:
+  pull_request:
+    paths: ['backends/matrix/v214/**', '.github/workflows/matrix214.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          # Unrelated Microsoft repo occasionally errors on hosted Ubuntu;
+          # Ubuntu signed APT repository verification stays enabled.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - run: cmake -S backends/matrix/v214 -B build-v214 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v214 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v214 -V --output-on-failure | tee evidence/tests.txt
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev libeigen3-dev libflint-dev; cat build-v214/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v214/bench214 | tee evidence/raw.csv
+          python3 backends/matrix/v214/audit.py evidence/raw.csv > evidence/audit.json
+          ./build-v214/batch214 | tee evidence/batches.csv
+          python3 backends/matrix/v214/batch_audit.py evidence/batches.csv > evidence/batch_audit.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v214-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: warn
