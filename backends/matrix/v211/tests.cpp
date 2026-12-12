@@ -70,6 +70,7 @@ int main(){
         Workspace w;Stats st,own,scalar;
         prepared.multiply_into(a,w,st,true);
         require(prepared.output(w)==expected,"V211 exact workspace GMP");
+        const auto first_workspace_capacity=PreparedRight::workspace_capacity_bytes(w);
         require(prepared.multiply(a,own,true)==expected,
                 "V211 exact owning GMP");
         prepared.multiply_into(a,w,scalar,false);
@@ -80,8 +81,8 @@ int main(){
                 st.products<=std::uint64_t(m)*k*n&&
                 st.retained_right_payload_bytes==
                     prepared.right_payload_bytes()&&
-                st.workspace_capacity_bytes==
-                    PreparedRight::workspace_capacity_bytes(w),
+                st.workspace_capacity_bytes==first_workspace_capacity&&
+                scalar.workspace_capacity_bytes==PreparedRight::workspace_capacity_bytes(w),
                 "V211 statistics");
         if(prepared.route()==Route::integer_panel||prepared.route()==Route::fma_panel){
             ++panel;
