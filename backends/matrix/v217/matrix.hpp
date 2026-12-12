@@ -13,8 +13,13 @@ using matrix216::Isa;using matrix216::available;
 // the whole original matrix to the already checked V216 implementation.
 class FlatEntry {
     Shape s_{};
-    std::size_t row_=0,col_=0;
-    I value_=0;
+    // All accepted coordinates are <=511; the signed20 proof precedes narrowing.
+    struct EntryPayload {
+        std::int32_t value=0;
+        std::uint16_t row=0,col=0;
+    };
+    static_assert(sizeof(EntryPayload)==8,"V217 exact entry payload layout");
+    EntryPayload entry_{};
     bool vector_scan_=false;
     struct Proof {
         std::size_t index=0;
@@ -27,7 +32,7 @@ class FlatEntry {
             index=i;value=x;return true;
         }
     };
-    FlatEntry(Shape s,Proof p,bool vector_scan):s_(s),row_(p.index/s.n),col_(p.index%s.n),value_(p.value),vector_scan_(vector_scan){}
+    FlatEntry(Shape s,Proof p,bool vector_scan):s_(s),entry_{static_cast<std::int32_t>(p.value),static_cast<std::uint16_t>(p.index/s.n),static_cast<std::uint16_t>(p.index%s.n)},vector_scan_(vector_scan){}
     static bool scan_scalar(const I* b,std::size_t n,std::size_t start,Proof& p){
         for(std::size_t i=start;i<n;++i)if(!p.accept(i,b[i]))return false;
         return true;
@@ -72,8 +77,8 @@ public:
         return FlatEntry(s,proof,false);
     }
     bool vector_scan()const noexcept{return vector_scan_;}
-    Route route()const noexcept{return value_?Route::exact_singleton:Route::exact_zero;}
-    std::size_t retained_bytes()const noexcept{return value_?sizeof(value_)+2*sizeof(std::uint16_t):0;}
+    Route route()const noexcept{return entry_.value?Route::exact_singleton:Route::exact_zero;}
+    std::size_t retained_bytes()const noexcept{return entry_.value?sizeof(EntryPayload):0;}
     void multiply_into(const Values& a,Workspace& w,Stats& st,bool simd=true)const{
         if(&a==&w.panel_output||&a==&w.compact_a||&a==&w.tiny_output||
            &a==&w.legacy.panel_output||&a==&w.legacy.legacy.panel_output||
@@ -83,12 +88,12 @@ public:
         simd=simd&&available(Isa::avx2);
         matrix215::inspect_values(a.data(),a.size(),simd);
         Stats next;next.route=route();next.original_a_reads=a.size();
-        next.active_b_rows=value_?1:0;next.single_entry=value_!=0;
-        next.products=value_?s_.m:0;next.retained_right_payload_bytes=retained_bytes();
+        next.active_b_rows=entry_.value?1:0;next.single_entry=entry_.value!=0;
+        next.products=entry_.value?s_.m:0;next.retained_right_payload_bytes=retained_bytes();
         next.validation_avx2=simd;auto& out=w.panel_output;
         const auto total=s_.m*s_.n;
         next.reused_output=out.capacity()>=total;
-        if(!value_){out.assign(total,I(0));}
+        if(!entry_.value){out.assign(total,I(0));}
         else if(!next.reused_output){
             // Cold only: reserve storage without value-initializing it,
             // then construct each row exactly once in address order.
@@ -96,15 +101,15 @@ public:
             // Build privately so allocation failure cannot change old output.
             Values fresh;fresh.reserve(total);
             for(std::size_t i=0;i<s_.m;++i){
-                fresh.insert(fresh.end(),col_,I(0));
-                fresh.push_back(a[i*s_.k+row_]*value_);
-                fresh.insert(fresh.end(),s_.n-col_-1,I(0));
+                fresh.insert(fresh.end(),entry_.col,I(0));
+                fresh.push_back(a[i*s_.k+entry_.row]*I(entry_.value));
+                fresh.insert(fresh.end(),s_.n-entry_.col-1,I(0));
             }
             out.swap(fresh);
         }else{
             // Preserve the measured warm V215 clearing/scatter strategy.
             out.assign(total,I(0));
-            for(std::size_t i=0;i<s_.m;++i)out[i*s_.n+col_]=a[i*s_.k+row_]*value_;
+            for(std::size_t i=0;i<s_.m;++i)out[i*s_.n+entry_.col]=a[i*s_.k+entry_.row]*I(entry_.value);
         }
         next.workspace_capacity_bytes=matrix216::PreparedRight::workspace_capacity_bytes(w);
         st=next;

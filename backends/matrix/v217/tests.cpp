@@ -27,6 +27,7 @@ int main(){
         Workspace w;Stats st;
         PreparedRight p(s,b);
         p.multiply_into(a,w,st);
+        require(p.right_payload_bytes()==(pos<b.size()?8u:0u)&&st.retained_right_payload_bytes==p.right_payload_bytes(),"V217 exact payload bytes");
         require(p.output(w)==expected&&!st.reused_output&&st.products==(pos<b.size()?s.m:0),"V217 cold GMP");++cold;
         auto* ptr=w.panel_output.data();
         std::fill(w.panel_output.begin(),w.panel_output.end(),I(-77));
@@ -51,6 +52,40 @@ int main(){
         p.multiply_into(a,w,st);require(p.output(w)==expected,"V217 immutable B");
         ++cases;
     }
+    // Explicit coordinate width and signed value edges. Independent GMP
+    // product for the only nonzero output column, with full dense parity.
+    std::size_t payload_cases=0,alias_rejects=0,wide_rejects=0;
+    for(I v:{-(I(1)<<20),I(1)<<20})
+    for(std::size_t row:{std::size_t(0),std::size_t(511)})
+    for(std::size_t col:{std::size_t(0),std::size_t(511)}){
+        Shape s{64,512,512};
+        Values a(s.m*s.k),b(s.k*s.n,0),expected(s.m*s.n,0);
+        b[row*s.n+col]=v;
+        for(std::size_t i=0;i<a.size();++i)a[i]=i%3?-(I(1)<<20):I(1)<<20;
+        for(std::size_t i=0;i<s.m;++i){
+            mpz_class product=mpz_class(long(a[i*s.k+row]))*mpz_class(long(v));
+            expected[i*s.n+col]=std::stoll(product.get_str());
+        }
+        PreparedRight p(s,b);Workspace w;Stats st;
+        p.multiply_into(a,w,st);
+        require(p.output(w)==expected&&p.right_payload_bytes()==8&&st.retained_right_payload_bytes==8,"V217 compact coordinate/value GMP");
+        const auto saved=w.panel_output;const auto* ptr=w.panel_output.data();const auto cap=w.panel_output.capacity();const auto receipt=st;
+        bool rejected=false;
+        try{p.multiply_into(w.panel_output,w,st);}catch(const std::invalid_argument&){rejected=true;}
+        require(rejected&&w.panel_output==saved&&w.panel_output.data()==ptr&&w.panel_output.capacity()==cap&&st.products==receipt.products&&st.retained_right_payload_bytes==receipt.retained_right_payload_bytes,"V217 same-size alias unchanged");
+        ++alias_rejects;
+        b[row*s.n+col]=(I(1)<<32)+v;
+        rejected=false;
+        try{PreparedRight bad(s,b);}catch(const std::range_error&){rejected=true;}
+        require(rejected,"V217 high-dword B rejected before narrowing");++wide_rejects;
+        auto bad_a=a;bad_a.back()=(I(1)<<32)+1;
+        rejected=false;try{p.multiply_into(bad_a,w,st);}catch(const std::range_error&){rejected=true;}
+        require(rejected&&w.panel_output==saved&&w.panel_output.data()==ptr&&st.products==receipt.products,"V217 high-dword A unchanged");++wide_rejects;
+        p.multiply_into(a,w,st,false);require(p.output(w)==expected,"V217 compact scalar parity");
+        ++payload_cases;
+    }
+    require(payload_cases==8&&alias_rejects==8&&wide_rejects==16,"V217 compact payload coverage");
+    std::cout<<"V217 payload_cases="<<payload_cases<<" alias_rejects="<<alias_rejects<<" high_dword_rejects="<<wide_rejects<<"\n";
     require(cases==15&&scalar_scans==15&&cold==15&&warm==15&&rejects==30,"V217 fixture domain");
     require(vector_scans==(available(Isa::avx2)?15u:0u),"V217 AVX2 scan coverage");
     std::cout<<"V217 GMP cases="<<cases<<" vector_scans="<<vector_scans<<" scalar_scans="<<scalar_scans<<" cold="<<cold<<" warm="<<warm<<" rejects="<<rejects<<"\n";
