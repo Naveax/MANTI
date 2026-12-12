@@ -648,11 +648,12 @@ int main(){
     std::cout<<"V215 entry_cases="<<entry_cases<<" entry_rejects="<<entry_rejects<<"\n";
     // Dense dot proof: vector boundaries and scalar tails, both periods,
     // signed20 extremes, invalid A/B and immutable prepared columns.
-    std::size_t dense_cases=0,dense256=0,dense512=0;
+    std::size_t dense_cases=0,dense256=0,dense512=0,forced256=0,forced512=0,request_rejects=0;
     for(std::size_t k:{128u,129u,135u})
     for(std::size_t period:{4u,8u})
+    for(bool tail_width:{false,true})
     for(I mag:{I(63),I(1)<<20}){
-        Shape s{65,k,64};Values a(s.m*k),b(k*s.n);
+        Shape s{65,k,tail_width?64+period:64};Values a(s.m*k),b(k*s.n);
         for(auto& x:a)x=I(rng()%(2*mag+1))-mag;
         for(std::size_t q=0;q<k;++q)
             for(std::size_t j=0;j<s.n;++j)
@@ -669,6 +670,41 @@ int main(){
                 w.compact_a.empty()&&w.tiny_output.empty(),"V215 dense proof receipt");
             require(st.isa==(available(Isa::avx512bw)?55u:54u),"V215 dense ISA receipt");
             if(st.isa==55)++dense512;else ++dense256;
+            auto direct=PeriodicRight::admit(s,b);
+            require(bool(direct),"V215 explicit dense admission");
+            Workspace forced;Stats actual;
+            forced.panel_output.assign(s.m*s.n,I(-919));
+            direct->multiply_into(a,forced,actual,true,Isa::avx2);
+            require(actual.isa==54&&forced.panel_output==expected&&actual.validation_avx2,
+                    "V215 explicit dense AVX2 GMP");
+            ++forced256;
+            if(available(Isa::avx512bw)){
+                direct->multiply_into(a,forced,actual,true,Isa::avx512bw);
+                require(actual.isa==55&&forced.panel_output==expected,
+                        "V215 explicit dense AVX512 GMP");
+                ++forced512;
+            }
+            const auto kept=forced.panel_output;const auto receipt=actual;
+            for(auto req:{Isa::scalar,Isa::avx512vnni}){
+                bool rejected=false;
+                try{direct->multiply_into(a,forced,actual,true,req);}
+                catch(const std::invalid_argument&){rejected=true;}
+                require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+                        "V215 invalid dense request unchanged");
+                ++request_rejects;
+            }
+            bool rejected=false;
+            try{direct->multiply_into(a,forced,actual,false,Isa::avx2);}
+            catch(const std::invalid_argument&){rejected=true;}
+            require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+                    "V215 disabled dense request unchanged");
+            ++request_rejects;
+            Values invalid=a;invalid.back()=std::numeric_limits<I>::min();
+            rejected=false;
+            try{direct->multiply_into(invalid,forced,actual,true,Isa::avx2);}
+            catch(const std::range_error&){rejected=true;}
+            require(rejected&&forced.panel_output==kept&&actual.isa==receipt.isa,
+                    "V215 forced AVX2 invalid A unchanged");
         }
         p.multiply_into(a,w,st,false);
         require(p.output(w)==expected&&st.isa==0,"V215 dense scalar parity");
@@ -685,8 +721,12 @@ int main(){
         require(p.output(w)==expected,"V215 dense immutable B");
         ++dense_cases;
     }
-    require(dense_cases==12&&dense256+dense512==(available(Isa::avx2)?12u:0u),"V215 dense coverage");
+    require(dense_cases==24&&dense256+dense512==(available(Isa::avx2)?24u:0u),"V215 dense coverage");
+    require(forced256==(available(Isa::avx2)?24u:0u)&&
+            forced512==(available(Isa::avx2)&&available(Isa::avx512bw)?24u:0u)&&
+            request_rejects==(available(Isa::avx2)?72u:0u),"V215 explicit dense coverage");
     std::cout<<"V215 dense_cases="<<dense_cases<<" dense256_receipts="<<dense256<<" dense512_receipts="<<dense512<<"\n";
+    std::cout<<"V215 forced_dense256="<<forced256<<" forced_dense512="<<forced512<<" dense_request_rejects="<<request_rejects<<"\n";
     require(mixed==20,"V215 mixed coverage");
     std::cout<<"V215 mixed_cases="<<mixed<<" hybrid_routes="<<hybrid_routes<<" fma_execution_receipts="<<fma_exec<<"\n";
     std::cout<<"V215 GMP cases="<<cases<<" new_panel="<<panel<<" fallback="<<fallback<<" unsafe_pair_fallback="<<unsafe<<" wide_A_fallback="<<wide<<"\n";

@@ -825,13 +825,21 @@ public:
     std::size_t retained_bytes()const noexcept{
         return active_.capacity()*sizeof(std::uint16_t)+b_.capacity()*sizeof(std::int32_t)+dense_columns_.capacity()*sizeof(I);
     }
-    void multiply_into(const Values& a,Workspace& w,Stats& st,bool allow_simd)const{
+    void multiply_into(const Values& a,Workspace& w,Stats& st,bool allow_simd,
+                       Isa dense_request=Isa::automatic)const{
         if(&a==&w.panel_output||&a==&w.compact_a||&a==&w.tiny_output||
            &a==&w.legacy.panel_output||&a==&w.legacy.legacy.panel_output||
            &a==&w.legacy.legacy.legacy.output||matrix200::alias_199(a,w.legacy.legacy.legacy.legacy))
             throw std::invalid_argument("v215 periodic workspace alias");
         if(a.size()!=s_.m*s_.k)throw std::invalid_argument("v215 periodic A shape");
         const bool simd=allow_simd&&available(Isa::avx2);
+        // Explicit dense request is used by independent execution tests.
+        // Never execute an unsupported ISA or quietly fall back.
+        if(dense_request!=Isa::automatic&&
+           (!simd||dense_columns_.empty()||
+            (dense_request!=Isa::avx2&&dense_request!=Isa::avx512bw)||
+            !available(dense_request)))
+            throw std::invalid_argument("v215 unavailable dense ISA");
         inspect_values(a.data(),a.size(),simd);
         Stats next;
         next.route=Route::periodic_exact;
@@ -844,7 +852,7 @@ public:
         w.panel_output.resize(s_.m*s_.n);
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
         if(simd&&!dense_columns_.empty()){
-            if(available(Isa::avx512bw)){
+            if(dense_request!=Isa::avx2&&available(Isa::avx512bw)){
                 if(period_==4)dense512<4>(a,w.panel_output);
                 else dense512<8>(a,w.panel_output);
                 next.isa=55;
@@ -934,7 +942,11 @@ private:
                 for(std::size_t j=0;j<s_.n;j+=8)_mm512_storeu_si512(dst+j,v);
             }else{
                 const auto v=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(acc));
-                for(std::size_t j=0;j<s_.n;j+=4)_mm256_storeu_si256(reinterpret_cast<__m256i*>(dst+j),v);
+                const auto doubled=_mm512_broadcast_i64x4(v);
+                std::size_t j=0;
+                for(;j+8<=s_.n;j+=8)_mm512_storeu_si512(dst+j,doubled);
+                // Period four admits widths that are not multiples of eight.
+                if(j<s_.n)_mm256_storeu_si256(reinterpret_cast<__m256i*>(dst+j),v);
             }
         }
     }
