@@ -1,0 +1,2 @@
+# V230 research: exact periodic endpoint rejection
+Preserves V229 prefix panel and all historical routes. V220 prefix-periodic and V224 narrow-periodic arithmetic is unchanged; only necessary nonzero endpoint predicates are integrated inside admission. A rejected candidate always falls through to fully validating dispatch. Accepted B still requires full range and equality proof. No production/default change. Same-run V229 control and historical test retained. Physical GPU NOT_RUN; general performance pending.
