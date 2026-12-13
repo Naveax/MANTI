@@ -19,7 +19,7 @@ int main(){
             mpz_class z=mpz_class(long(a[i*s.k+k]))*mpz_class(long(value));
             expected[i*s.n+j]=std::stoll(z.get_str());
         }
-        PreparedRight q(s,b);matrix222::PreparedRight previous(s,b);
+        PreparedRight q(s,b);manti::matrix222::PreparedRight previous(s,b);
         Workspace w,old;Stats st,ps;
         require(q.route()==(zero?Route::exact_zero:Route::exact_singleton),"V223 special admission");
         require(q.right_payload_bytes()==(zero?0:8),"V223 payload");
