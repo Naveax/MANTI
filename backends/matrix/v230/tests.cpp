@@ -77,12 +77,12 @@ static void periodic_endpoint_regression(){
                 if(mode==7)std::fill_n(b.end()-s.n,s.n,I(0));
                 if(mode==8)b[s.n+7]=0;
             }
-            auto p=matrix230prefix::PrefixPeriodic::admit(s,b);
-            auto op=matrix220::PrefixPeriodic::admit(s,b);
-            auto n=matrix230narrow::NarrowPeriodic::admit(s,b);
-            auto on=matrix224::NarrowPeriodic::admit(s,b);
+            auto p=manti::matrix230prefix::PrefixPeriodic::admit(s,b);
+            auto op=manti::matrix220::PrefixPeriodic::admit(s,b);
+            auto n=manti::matrix230narrow::NarrowPeriodic::admit(s,b);
+            auto on=manti::matrix224::NarrowPeriodic::admit(s,b);
             require(bool(p)==bool(op)&&bool(n)==bool(on),"V230 endpoint admission parity");
-            PreparedRight q(s,b);matrix229::PreparedRight prior(s,b);
+            PreparedRight q(s,b);manti::matrix229::PreparedRight prior(s,b);
             Stats st,old;Workspace w;
             const auto exact=oracle(s,a,b);
             require(q.engine_index()==prior.engine_index(),"V230 dispatch parity");
