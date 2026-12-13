@@ -1,0 +1,2 @@
+# V231 research: exact flat-entry SIMD tail proof
+Preserve V230 dispatcher and output arithmetic; original first block and large-shape fallback, medium AVX2/AVX512 proof scans. No omitted coordinate without exact OR proof. Historical controls and V230 same-run comparator retained. AVX2 and AVX512 support selected by runtime capability; unsupported instructions not run. No production/default change. Physical GPU NOT_RUN.
