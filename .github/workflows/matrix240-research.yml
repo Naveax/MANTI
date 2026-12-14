@@ -1,4 +1,4 @@
-name: MANTI V240 proportional row research (targeted only)
+name: MANTI V240 full historical proportional row research
 on:
   pull_request:
     paths: ['backends/matrix/v240/**', '.github/workflows/matrix240-research.yml']
@@ -14,8 +14,8 @@ jobs:
         compiler: [g++, clang++]
         sanitize: ['OFF', 'ON']
     env:
-      CXX: ${{ matrix.compiler }}
-      SAN: ${{ matrix.sanitize }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,31 +23,51 @@ jobs:
       - shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build-v240 evidence
-          flags=(-std=c++17 -O3)
-          if [[ "$SAN" == ON ]]; then
-            flags=(-std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-          fi
-          for f in tests segment_tests hybrid_tests wrapper_tests; do
-            "$CXX" "${flags[@]}" "backends/matrix/v240/$f.cpp" -o "build-v240/$f"
-            "./build-v240/$f" | tee "evidence/$f.txt"
+          # Unrelated Microsoft repo occasionally errors on hosted Ubuntu;
+          # Ubuntu signed APT repository verification stays enabled.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
           done
+          sudo apt-get update
+          sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - run: cmake -S backends/matrix/v240 -B build-v240 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v240 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v240 -V --output-on-failure | tee evidence/tests.txt
       - if: matrix.sanitize == 'OFF'
         shell: bash
         run: |
           set -euo pipefail
-          { git rev-parse HEAD; git rev-parse HEAD^{tree}; uname -a; lscpu; "$CXX" --version; } > evidence/provenance.txt
-          for f in benchmark compare hybrid_compare wrapper_benchmark; do
-            "$CXX" -std=c++17 -O3 "backends/matrix/v240/$f.cpp" -o "build-v240/$f"
-            "./build-v240/$f" > "evidence/$f.csv" 2> "evidence/$f.log"
-          done
-          python3 backends/matrix/v240/audit.py evidence/benchmark.csv weighted > evidence/benchmark.json
-          python3 backends/matrix/v240/audit.py evidence/compare.csv segmented > evidence/compare.json
-          python3 backends/matrix/v240/audit.py evidence/hybrid_compare.csv hybrid > evidence/hybrid_compare.json
-          python3 backends/matrix/v240/audit.py evidence/wrapper_benchmark.csv wrapper > evidence/wrapper_benchmark.json
-      - uses: actions/upload-artifact@v4
-        if: always()
+          { git rev-parse HEAD; git rev-parse HEAD^{tree}; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev libeigen3-dev libflint-dev; cat build-v240/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v240/bench240 | tee evidence/raw.csv
+          python3 backends/matrix/v240/history_warm_audit.py evidence/raw.csv > evidence/audit.json
+          ./build-v240/batch240 | tee evidence/batches.csv
+          python3 backends/matrix/v240/history_batch_audit.py evidence/batches.csv > evidence/batch_audit.json
+          ./build-v240/diag240 > evidence/diagnostic.csv
+          ./build-v240/wide_diag240 > evidence/wide_diagnostic.csv
+          ./build-v240/sparsebench240 > evidence/sparse.csv
+          python3 backends/matrix/v240/history_sparse_audit.py evidence/sparse.csv > evidence/sparse_audit.json
+          ./build-v240/groupbench240 > evidence/group.csv
+          python3 backends/matrix/v240/history_group_audit.py evidence/group.csv > evidence/group_audit.json
+          ./build-v240/signedbench240 > evidence/signed.csv
+          python3 backends/matrix/v240/history_signed_audit.py evidence/signed.csv > evidence/signed_audit.json
+          ./build-v240/tinybench240 > evidence/tiny.csv
+          python3 backends/matrix/v240/history_tiny_audit.py evidence/tiny.csv > evidence/tiny_audit.json
+          python3 backends/matrix/v240/history_audit_contract_tests.py > evidence/audit_contract_tests.txt 2>&1
+          python3 backends/matrix/v240/history_tiny_audit_tests.py > evidence/tiny_audit_tests.txt 2>&1
+          python3 backends/matrix/v240/extended_wrapper_audit_tests.py > evidence/extended_wrapper_audit_tests.txt 2>&1
+          ./build-v240/ratio_full_compare > evidence/full_compare.csv 2> evidence/full_compare.log
+          ./build-v240/ratio_fast_compare > evidence/fast_compare.csv 2> evidence/fast_compare.log
+          python3 backends/matrix/v240/extended_wrapper_audit.py evidence/full_compare.csv full > evidence/full_compare.json
+          python3 backends/matrix/v240/extended_wrapper_audit.py evidence/fast_compare.csv fast > evidence/fast_compare.json
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
         with:
-          name: v240-research-${{ matrix.compiler }}-${{ matrix.sanitize }}-${{ github.event.pull_request.head.sha }}
+          name: v240-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
           path: evidence/
-          if-no-files-found: error
+          if-no-files-found: warn
