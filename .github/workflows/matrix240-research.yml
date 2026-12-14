@@ -1,0 +1,53 @@
+name: MANTI V240 proportional row research (targeted only)
+on:
+  pull_request:
+    paths: ['backends/matrix/v240/**', '.github/workflows/matrix240-research.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    env:
+      CXX: ${{ matrix.compiler }}
+      SAN: ${{ matrix.sanitize }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-v240 evidence
+          flags=(-std=c++17 -O3)
+          if [[ "$SAN" == ON ]]; then
+            flags=(-std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+          fi
+          for f in tests segment_tests hybrid_tests wrapper_tests; do
+            "$CXX" "${flags[@]}" "backends/matrix/v240/$f.cpp" -o "build-v240/$f"
+            "./build-v240/$f" | tee "evidence/$f.txt"
+          done
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; git rev-parse HEAD^{tree}; uname -a; lscpu; "$CXX" --version; } > evidence/provenance.txt
+          for f in benchmark compare hybrid_compare wrapper_benchmark; do
+            "$CXX" -std=c++17 -O3 "backends/matrix/v240/$f.cpp" -o "build-v240/$f"
+            "./build-v240/$f" > "evidence/$f.csv" 2> "evidence/$f.log"
+          done
+          python3 backends/matrix/v240/audit.py evidence/benchmark.csv weighted > evidence/benchmark.json
+          python3 backends/matrix/v240/audit.py evidence/compare.csv segmented > evidence/compare.json
+          python3 backends/matrix/v240/audit.py evidence/hybrid_compare.csv hybrid > evidence/hybrid_compare.json
+          python3 backends/matrix/v240/audit.py evidence/wrapper_benchmark.csv wrapper > evidence/wrapper_benchmark.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v240-research-${{ matrix.compiler }}-${{ matrix.sanitize }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
