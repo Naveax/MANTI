@@ -1,0 +1,52 @@
+name: MANTI V241 cached exact preparation research (targeted only)
+on:
+  pull_request:
+    paths: ['backends/matrix/v241/**', '.github/workflows/matrix241-research.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    env:
+      CXX: ${{ matrix.compiler }}
+      SAN: ${{ matrix.sanitize }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-v241 evidence
+          flags=(-std=c++17 -O3)
+          if [[ "$SAN" == ON ]]; then
+            flags=(-std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+          fi
+          for f in cached_tests factor_tests collision_tests; do
+            "$CXX" "${flags[@]}" "backends/matrix/v241/$f.cpp" -o "build-v241/$f"
+            "./build-v241/$f" | tee "evidence/$f.txt"
+          done
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; git rev-parse HEAD^{tree}; uname -a; lscpu; "$CXX" --version; } > evidence/provenance.txt
+          for f in cached_compare factor_compare candidate_compare; do
+            "$CXX" -std=c++17 -O3 "backends/matrix/v241/$f.cpp" -o "build-v241/$f"
+            "./build-v241/$f" > "evidence/$f.csv" 2> "evidence/$f.log"
+          done
+          python3 backends/matrix/v241/cache_audit.py evidence/cached_compare.csv cache > evidence/cached_compare.json
+          python3 backends/matrix/v241/cache_audit.py evidence/factor_compare.csv factor > evidence/factor_compare.json
+          python3 backends/matrix/v241/candidate_audit.py evidence/candidate_compare.csv > evidence/candidate_compare.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v241-research-${{ matrix.compiler }}-${{ matrix.sanitize }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: error
