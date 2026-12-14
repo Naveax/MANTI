@@ -1,0 +1,12 @@
+{
+  "plain": {
+    "lexer": "b3c9b502b03340589fe7dbaedab3f059f879b6f8691dcb250e65e398c0a42535",
+    "parser": "8447a480f30569de6e0e2981d0ba99cc3bad0c2f8196e4c937bd94b73b1918e7",
+    "emitter": "9602c95a72f2590c792d6b5eac3877368ed470dad17f0138640a59f71b59aa31"
+  },
+  "clock": {
+    "lexer": "b3c9b502b03340589fe7dbaedab3f059f879b6f8691dcb250e65e398c0a42535",
+    "parser": "8447a480f30569de6e0e2981d0ba99cc3bad0c2f8196e4c937bd94b73b1918e7",
+    "emitter": "12f80b94d0dce8f9462fdf73dde6422335dc4a2ebdbf00ad8d0326c22c04d72f"
+  }
+}

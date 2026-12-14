@@ -1,0 +1,118 @@
+{
+  "checks": 1290,
+  "samples": 1230,
+  "profiles": [
+    {
+      "n": 8,
+      "period": 0,
+      "mag": 63,
+      "med_ns": {
+        "stc": 5800,
+        "cpp": 1400,
+        "manti": 24400
+      },
+      "ratio": 0.2413793103448276
+    },
+    {
+      "n": 8,
+      "period": 0,
+      "mag": 1048576,
+      "med_ns": {
+        "stc": 6300,
+        "cpp": 1400,
+        "manti": 24900
+      },
+      "ratio": 0.2222222222222222
+    },
+    {
+      "n": 8,
+      "period": 4,
+      "mag": 63,
+      "med_ns": {
+        "stc": 3800,
+        "cpp": 1300,
+        "manti": 19200
+      },
+      "ratio": 0.34210526315789475
+    },
+    {
+      "n": 8,
+      "period": 4,
+      "mag": 1048576,
+      "med_ns": {
+        "stc": 3700,
+        "cpp": 1100,
+        "manti": 15300
+      },
+      "ratio": 0.2972972972972973
+    },
+    {
+      "n": 16,
+      "period": 0,
+      "mag": 63,
+      "med_ns": {
+        "stc": 39100,
+        "cpp": 4200,
+        "manti": 23400
+      },
+      "ratio": 0.10741687979539642
+    },
+    {
+      "n": 16,
+      "period": 0,
+      "mag": 1048576,
+      "med_ns": {
+        "stc": 39100,
+        "cpp": 4100,
+        "manti": 22200
+      },
+      "ratio": 0.10485933503836317
+    },
+    {
+      "n": 16,
+      "period": 4,
+      "mag": 63,
+      "med_ns": {
+        "stc": 13100,
+        "cpp": 2900,
+        "manti": 17500
+      },
+      "ratio": 0.22137404580152673
+    },
+    {
+      "n": 16,
+      "period": 4,
+      "mag": 1048576,
+      "med_ns": {
+        "stc": 13100,
+        "cpp": 2900,
+        "manti": 18300
+      },
+      "ratio": 0.22137404580152673
+    },
+    {
+      "n": 16,
+      "period": 8,
+      "mag": 63,
+      "med_ns": {
+        "stc": 21800,
+        "cpp": 3200,
+        "manti": 18600
+      },
+      "ratio": 0.14678899082568808
+    },
+    {
+      "n": 16,
+      "period": 8,
+      "mag": 1048576,
+      "med_ns": {
+        "stc": 21800,
+        "cpp": 3300,
+        "manti": 19700
+      },
+      "ratio": 0.15137614678899083
+    }
+  ],
+  "skips": [],
+  "scope": "All output entries consumed by rolling checksum; timed body excludes input. MANTI includes B prepare and A validation. Not full-output acceptance."
+}

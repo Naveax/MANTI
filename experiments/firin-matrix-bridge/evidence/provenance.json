@@ -1,0 +1,62 @@
+{
+    "sutlac_source":  "7b3f5d4d358a9a6915f6f51f523b73acae2ad6eb",
+    "sutlac_tree":  "18104fb5f10e9b9fb26e8d382feead224829bbac",
+    "manti_reference":  "c7e5496dbb245a25e9b1887f01216dddf7d44271",
+    "manti_tree":  "6df409714201bc5961743a0e715e6684c720c672",
+    "cpu":  "AMD Ryzen 5 2600X",
+    "cpu_affinity":  0,
+    "compiler":  "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "kernel":  "6.18.33.2-microsoft-standard-WSL2",
+    "flags":  "-std=c++17 -O3 -march=native",
+    "scope":  "local research; not general performance acceptance",
+    "files":  [
+                  {
+                      "sha256":  "d4b2c8eac0fef34c1b8df1cbb435aa09c07996e6b5810ba41df3b017638c67ad",
+                      "path":  "audit.py"
+                  },
+                  {
+                      "sha256":  "8e24f0f92299ed201e01bb46ee45bd133d02064ba5886700ddf1f6a18db274cd",
+                      "path":  "bootstrap.py"
+                  },
+                  {
+                      "sha256":  "f9b863069aed378f498bfad6d8eb7de76a1f4666a74188451c8c281870e28082",
+                      "path":  "checksum_reference.cpp"
+                  },
+                  {
+                      "sha256":  "a88dcdde8e18ce75e09b1b2c315313baa34bfec10d383ec179ed1f5edf41f3fd",
+                      "path":  "clock_pilot.py"
+                  },
+                  {
+                      "sha256":  "632134fb6fe14a22647e25548e66b6556ff8859a823993d28331b0b2b3556659",
+                      "path":  "pilot.py"
+                  },
+                  {
+                      "sha256":  "7db63f86434fbcda9280251d4783c119ea1a929ea0e2c64ca4d79414e81039e1",
+                      "path":  "README.md"
+                  },
+                  {
+                      "sha256":  "2119bbb7dcc4896df059800945b0fc226dbfcd1121606519974d2512e2060c1d",
+                      "path":  "reference.cpp"
+                  },
+                  {
+                      "sha256":  "f98895e76a708be4499bbc4400126624e042856b00f0d2c1371e4797a3f34fbd",
+                      "path":  "evidence/selfhost-manifest.json"
+                  },
+                  {
+                      "sha256":  "be82f617d7d5f9d7b4458099f60379dd12c365aee1b840e5d2691d6d0fd0a629",
+                      "path":  "evidence/clock/raw.csv"
+                  },
+                  {
+                      "sha256":  "3ac27a15a632d31d6cf12c27d36eb9a94a990fd0f72b9b6b367e37698be4c570",
+                      "path":  "evidence/clock/report.json"
+                  },
+                  {
+                      "sha256":  "71040083f933071a12ddf823360770245e00ff14f66f25bb0bbb0f25e85aa2bc",
+                      "path":  "evidence/process/raw.csv"
+                  },
+                  {
+                      "sha256":  "86689a4a6626b59fefa1d7f0198def17694fd525f5dfc3a53e693682a6ed1f07",
+                      "path":  "evidence/process/report.json"
+                  }
+              ]
+}

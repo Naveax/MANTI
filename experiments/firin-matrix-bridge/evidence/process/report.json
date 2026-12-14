@@ -1,0 +1,185 @@
+{
+  "checks": 642816,
+  "denials": 32,
+  "samples": 1008,
+  "cpu": 0,
+  "profiles": [
+    {
+      "n": 8,
+      "period": 0,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1563470,
+        "cpp": 3085841,
+        "manti": 3151639
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 8,
+      "period": 0,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1583970,
+        "cpp": 2919844,
+        "manti": 2921744
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 8,
+      "period": 4,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1611869,
+        "cpp": 3013442,
+        "manti": 3066341
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 8,
+      "period": 4,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1597269,
+        "cpp": 2942243,
+        "manti": 2965343
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 0,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1632269,
+        "cpp": 2905245,
+        "manti": 2859646
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 0,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1568170,
+        "cpp": 2633449,
+        "manti": 2657349
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 4,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1515971,
+        "cpp": 2584250,
+        "manti": 2583251
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 4,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1596869,
+        "cpp": 2899844,
+        "manti": 2918144
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 8,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1523771,
+        "cpp": 2607650,
+        "manti": 2641650
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 16,
+      "period": 8,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1513971,
+        "cpp": 2571850,
+        "manti": 2586550
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 0,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1865064,
+        "cpp": 2600750,
+        "manti": 2601950
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 0,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1930063,
+        "cpp": 2799647,
+        "manti": 2864645
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 4,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1668868,
+        "cpp": 2839946,
+        "manti": 2822546
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 4,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1650069,
+        "cpp": 2772147,
+        "manti": 2786347
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 8,
+      "mag": 63,
+      "process_ns": {
+        "stc": 1671268,
+        "cpp": 2598950,
+        "manti": 2588550
+      },
+      "body_ns": "NOT_MEASURED"
+    },
+    {
+      "n": 32,
+      "period": 8,
+      "mag": 1048576,
+      "process_ns": {
+        "stc": 1654569,
+        "cpp": 2617050,
+        "manti": 2642449
+      },
+      "body_ns": "NOT_MEASURED"
+    }
+  ],
+  "scope": "Process wall comparison; all routes emit identical full matrix, all include input, validation and output. Kernel body NOT_MEASURED."
+}
