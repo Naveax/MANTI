@@ -1,0 +1,68 @@
+name: MANTI V239 dense period8 tiny-exact signed64 SIMD
+on:
+  pull_request:
+    paths: ['backends/matrix/v239/**', '.github/workflows/matrix239.yml']
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ['OFF', 'ON']
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - shell: bash
+        run: |
+          set -euo pipefail
+          # Unrelated Microsoft repo occasionally errors on hosted Ubuntu;
+          # Ubuntu signed APT repository verification stays enabled.
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [[ -f "$source" ]] && grep -q 'packages.microsoft.com' "$source"; then
+              sudo mv "$source" "$source.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y clang libgmp-dev libopenblas-dev libeigen3-dev libflint-dev
+      - run: cmake -S backends/matrix/v239 -B build-v239 -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DMANTI_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build-v239 --parallel 2
+      - run: mkdir -p evidence
+      - shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build-v239 -V --output-on-failure | tee evidence/tests.txt
+      - if: matrix.sanitize == 'OFF'
+        shell: bash
+        run: |
+          set -euo pipefail
+          { git rev-parse HEAD; git rev-parse HEAD^{tree}; uname -a; lscpu; ${{ matrix.compiler }} --version; dpkg-query -W libopenblas-dev libeigen3-dev libflint-dev; cat build-v239/CMakeCache.txt; } > evidence/provenance.txt
+          ./build-v239/bench239 | tee evidence/raw.csv
+          python3 backends/matrix/v239/audit.py evidence/raw.csv > evidence/audit.json
+          ./build-v239/batch239 | tee evidence/batches.csv
+          python3 backends/matrix/v239/batch_audit.py evidence/batches.csv > evidence/batch_audit.json
+          ./build-v239/diag239 > evidence/diagnostic.csv
+          ./build-v239/wide_diag239 > evidence/wide_diagnostic.csv
+          ./build-v239/sparsebench239 > evidence/sparse.csv
+          python3 backends/matrix/v239/sparse_audit.py evidence/sparse.csv > evidence/sparse_audit.json
+          ./build-v239/groupbench239 > evidence/group.csv
+          python3 backends/matrix/v239/group_audit.py evidence/group.csv > evidence/group_audit.json
+          ./build-v239/signedbench239 > evidence/signed.csv
+          python3 backends/matrix/v239/signed_audit.py evidence/signed.csv > evidence/signed_audit.json
+          ./build-v239/tinybench239 > evidence/tiny.csv
+          python3 backends/matrix/v239/tiny_audit.py evidence/tiny.csv > evidence/tiny_audit.json
+          python3 backends/matrix/v239/audit_contract_tests.py > evidence/audit_contract_tests.txt 2>&1
+          python3 backends/matrix/v239/tiny_audit_tests.py > evidence/tiny_audit_tests.txt 2>&1
+      - if: matrix.sanitize == 'OFF' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v239-${{ matrix.compiler }}-${{ github.event.pull_request.head.sha }}
+          path: evidence/
+          if-no-files-found: warn
