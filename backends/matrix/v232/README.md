@@ -1,0 +1,2 @@
+# V232 research: dual-accumulator VNNI full-budget prefix panel
+Preserve V231 flat and V230 periodic engines. New dual VNNI only for proven signed16 A and narrow B prefix, m,n >= 256 and pairs >=48, with runtime ISA guard. Every original A/B coordinate still validated. Prior tiles remain for other profiles and ISA. Exact signed32 subset and sum bound 512*32768*127 < INT32_MAX. Direct signed64 register stores. V231 same-run control; no production/default change. GPU NOT_RUN.
